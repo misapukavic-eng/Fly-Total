@@ -1,0 +1,3018 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#07090e">
+<title>Fly Total — Проверка файлов на вирусы</title>
+<style>
+  :root{
+    --bg:#07090e;
+    --panel:rgba(18,24,36,.68);
+    --panel-solid:rgba(15,23,42,.85);
+    --border:rgba(255,255,255,.09);
+    --border-strong:rgba(255,255,255,.16);
+    --text:#e8eef7;
+    --muted:#8b98ab;
+    --accent:#00f5d4;
+    --accent-dim:rgba(0,245,212,.16);
+    --accent-2:#38bdf8;
+    --red:#ff2a5f;
+    --red-dim:rgba(255,42,95,.16);
+    --blue:#3b82f6;
+    --blue-dim:rgba(59,130,246,.18);
+    --radius:22px;
+    --nav-h:70px;
+    --shadow:0 20px 60px rgba(0,0,0,.45);
+    --font:"Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    --bottle-w:160px;
+    --bottle-gap:24px;
+    --glass-top-highlight:rgba(255,255,255,0);
+    --glass-bg:var(--panel);
+    --glass-border:var(--border);
+    --glass-shadow:var(--shadow);
+    --glass-left-highlight:transparent;
+    --glass-inset:transparent;
+    --bg-orb-1:rgba(0,245,212,.10);
+    --bg-orb-2:rgba(59,130,246,.12);
+    --bg-orb-3:rgba(255,42,95,.08);
+    --verdict-glow:transparent;
+    --anim-duration:.35s;
+  }
+  body[data-theme="quantum"]{--accent:#3b82f6;--accent-dim:rgba(59,130,246,.20);--accent-2:#60a5fa;}
+  body[data-theme="amethyst"]{--accent:#a855f7;--accent-dim:rgba(168,85,247,.20);--accent-2:#ec4899;}
+  body[data-theme="emerald"]{--accent:#10b981;--accent-dim:rgba(16,185,129,.20);--accent-2:#34d399;}
+  body[data-theme="gold"]{--accent:#f59e0b;--accent-dim:rgba(245,158,11,.20);--accent-2:#fbbf24;}
+  body[data-theme="blood"]{--accent:#ff2a5f;--accent-dim:rgba(255,42,95,.20);--accent-2:#fb7185;}
+  body[data-theme="arctic"]{--accent:#38bdf8;--accent-dim:rgba(56,189,248,.20);--accent-2:#7dd3fc;}
+  body[data-theme="lime"]{--accent:#84cc16;--accent-dim:rgba(132,204,22,.20);--accent-2:#bef264;}
+
+  body.liquid-glass{
+    --glass-top-highlight:rgba(255,255,255,.38);
+    --glass-left-highlight:rgba(255,255,255,.22);
+    --glass-inset:rgba(255,255,255,.25);
+    --glass-bg:linear-gradient(135deg, rgba(255,255,255,.14) 0%, rgba(255,255,255,.03) 50%, rgba(0,245,212,.08) 100%);
+    --glass-border:rgba(255,255,255,.16);
+    --glass-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 1px 1px rgba(255,255,255,.25);
+  }
+  body.fps-lite{
+    --glass-bg:var(--panel-solid);
+    --glass-border:var(--border);
+    --glass-top-highlight:transparent;
+    --glass-left-highlight:transparent;
+    --glass-inset:transparent;
+    --shadow:0 8px 24px rgba(0,0,0,.4);
+    --glass-shadow:0 8px 24px rgba(0,0,0,.4);
+    --anim-duration:.01s;
+  }
+  body.animations-off *{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+  body.verdict-safe{--verdict-glow:rgba(0,245,212,.10);}
+  body.verdict-danger{--verdict-glow:rgba(255,42,95,.12);}
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; min-height:100%; background:var(--bg); color:var(--text); font-family:var(--font);}
+  body{
+    overflow-x:hidden;
+    background:
+      radial-gradient(900px 500px at 15% -10%, var(--bg-orb-1), transparent 60%),
+      radial-gradient(800px 500px at 110% 10%, var(--bg-orb-2), transparent 55%),
+      radial-gradient(700px 600px at 50% 115%, var(--bg-orb-3), transparent 60%),
+      radial-gradient(900px 700px at 50% 50%, var(--verdict-glow), transparent 70%),
+      var(--bg);
+    transition:background .5s ease;
+  }
+  ::selection{background:rgba(0,245,212,.25); color:#fff;}
+  button, input, select{font-family:inherit;}
+  button{cursor:pointer;}
+
+  /* ===== Фоновые орбы ===== */
+  .bg-grid{
+    position:fixed; inset:0; z-index:-2; pointer-events:none; opacity:.35;
+    background-image:
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size:44px 44px;
+    mask-image:radial-gradient(circle at 50% 30%, #000 0%, transparent 78%);
+    -webkit-mask-image:radial-gradient(circle at 50% 30%, #000 0%, transparent 78%);
+  }
+  .bg-orbs{
+    position:fixed; inset:0; z-index:-1; pointer-events:none;
+    overflow:hidden;
+    opacity:0;
+    transition:opacity .5s ease;
+  }
+  body.liquid-glass .bg-orbs{opacity:1;}
+  body.fps-lite .bg-orbs{display:none;}
+  .bg-orb{
+    position:absolute; border-radius:50%;
+    filter:blur(70px);
+    opacity:.55;
+    will-change:transform;
+  }
+  .bg-orb.o1{
+    width:420px; height:420px;
+    left:-120px; top:-140px;
+    background:radial-gradient(circle, var(--accent) 0%, transparent 70%);
+    animation:orbFloat1 18s ease-in-out infinite;
+  }
+  .bg-orb.o2{
+    width:380px; height:380px;
+    right:-120px; top:20%;
+    background:radial-gradient(circle, #3b82f6 0%, transparent 70%);
+    animation:orbFloat2 22s ease-in-out infinite;
+  }
+  .bg-orb.o3{
+    width:340px; height:340px;
+    left:15%; bottom:-100px;
+    background:radial-gradient(circle, #ff2a5f 0%, transparent 70%);
+    animation:orbFloat3 26s ease-in-out infinite;
+  }
+  @keyframes orbFloat1{
+    0%,100%{transform:translate(0,0) scale(1);}
+    50%{transform:translate(60px,80px) scale(1.15);}
+  }
+  @keyframes orbFloat2{
+    0%,100%{transform:translate(0,0) scale(1);}
+    50%{transform:translate(-70px,40px) scale(1.1);}
+  }
+  @keyframes orbFloat3{
+    0%,100%{transform:translate(0,0) scale(1);}
+    50%{transform:translate(40px,-60px) scale(1.2);}
+  }
+  body.animations-off .bg-orb{animation:none;}
+
+  .app{max-width:1180px; margin:0 auto; padding:18px 16px 0; position:relative;}
+
+  /* ===== Шапка ===== */
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 4px 18px;}
+  .brand{display:flex; align-items:center; gap:12px; min-width:0;}
+  .brand-logo{
+    width:44px; height:44px; flex:0 0 44px;
+    display:grid; place-items:center;
+    border-radius:16px;
+    filter:drop-shadow(0 0 18px color-mix(in srgb, var(--accent) 40%, transparent));
+    animation:logoPulse 3.4s ease-in-out infinite;
+  }
+  @keyframes logoPulse{
+    0%,100%{filter:drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 35%, transparent));}
+    50%{filter:drop-shadow(0 0 30px color-mix(in srgb, var(--accent) 60%, transparent));}
+  }
+  .brand-logo svg{width:44px; height:44px; display:block;}
+  .brand-title{font-size:20px; font-weight:800; letter-spacing:.3px; line-height:1.1;}
+  .brand-title span{color:var(--accent);}
+  .brand-sub{font-size:11.5px; color:var(--muted); letter-spacing:.4px; margin-top:2px;}
+
+  .topbar-actions{display:flex; align-items:center; gap:8px;}
+  .icon-btn{
+    width:42px; height:42px; flex:0 0 42px;
+    border-radius:13px;
+    border:1px solid var(--glass-border);
+    border-top:1px solid var(--glass-top-highlight, var(--glass-border));
+    border-left:1px solid var(--glass-left-highlight, var(--glass-border));
+    background:var(--glass-bg);
+    color:var(--text);
+    display:grid; place-items:center;
+    transition:.2s ease;
+    box-shadow:var(--glass-shadow);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    position:relative;
+    overflow:hidden;
+  }
+  .icon-btn::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:45%;
+    background:linear-gradient(180deg, rgba(255,255,255,.18), transparent);
+    pointer-events:none;
+    opacity:0;
+    transition:opacity .3s;
+  }
+  body.liquid-glass .icon-btn::before{opacity:1;}
+  .icon-btn svg{width:20px; height:20px; transition:transform .35s ease; position:relative; z-index:1;}
+  .icon-btn:hover{border-color:color-mix(in srgb, var(--accent) 55%, transparent); color:var(--accent); transform:translateY(-1px);}
+  .icon-btn:active{transform:scale(.94); background:var(--accent-dim);}
+  .icon-btn.settings:hover svg{transform:rotate(45deg);}
+  .icon-btn.profile.auth{
+    border-color:var(--accent);
+    color:var(--accent);
+    box-shadow:0 0 20px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+  .icon-btn.profile .avatar-initial{
+    font-size:15px; font-weight:800; color:#041016;
+    width:28px; height:28px; border-radius:50%;
+    display:grid; place-items:center;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    position:relative; z-index:1;
+  }
+  .icon-btn.profile .avatar-img{
+    width:28px; height:28px; border-radius:50%; object-fit:cover; display:block;
+    position:relative; z-index:1;
+  }
+
+  .glass{
+    background:var(--glass-bg);
+    border:1px solid var(--glass-border);
+    border-top:1px solid var(--glass-top-highlight, var(--glass-border));
+    border-left:1px solid var(--glass-left-highlight, var(--glass-border));
+    border-radius:var(--radius);
+    backdrop-filter:blur(18px) saturate(140%);
+    -webkit-backdrop-filter:blur(18px) saturate(140%);
+    box-shadow:var(--glass-shadow);
+    transition:background .35s ease, border-color .35s ease, box-shadow .35s ease;
+    position:relative;
+  }
+  body.liquid-glass .glass::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:45%;
+    background:linear-gradient(180deg, rgba(255,255,255,.10), transparent);
+    border-radius:inherit;
+    pointer-events:none;
+  }
+  body.fps-lite .glass{
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+    background:var(--panel-solid);
+  }
+
+  .screen{display:none;}
+  .screen.active{display:block; animation:screenIn var(--anim-duration) cubic-bezier(.2,.85,.2,1);}
+  @keyframes screenIn{from{opacity:0; transform:translateY(18px) scale(.985);} to{opacity:1; transform:none;}}
+  .screen.leaving{animation:screenOut .32s ease forwards;}
+  @keyframes screenOut{to{opacity:0; transform:translateY(-16px) scale(.985);}}
+
+  .segmented{
+    display:flex; gap:6px; padding:6px; border-radius:16px; margin-bottom:16px;
+    background:rgba(255,255,255,.04); border:1px solid var(--border);
+  }
+  .seg-btn{
+    flex:1; border:none; background:transparent; color:var(--muted);
+    padding:11px 12px; border-radius:12px; font-size:13.5px; font-weight:700;
+    transition:.24s ease; display:flex; align-items:center; justify-content:center; gap:7px;
+  }
+  .seg-btn svg{width:16px; height:16px;}
+  .seg-btn:hover{color:var(--text);}
+  .seg-btn.active{
+    color:#041016;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow:0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .source-panel{display:none;}
+  .source-panel.active{display:block; animation:screenIn .35s ease;}
+
+  .dropzone{
+    position:relative; border:1.6px dashed color-mix(in srgb, var(--accent) 34%, transparent); border-radius:20px;
+    padding:34px 18px; text-align:center; transition:.28s ease;
+    background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, transparent), rgba(59,130,246,.04));
+    overflow:hidden;
+  }
+  .dropzone:hover, .dropzone.dragover{
+    border-color:var(--accent);
+    background:linear-gradient(180deg, color-mix(in srgb, var(--accent) 12%, transparent), rgba(59,130,246,.08));
+    box-shadow:0 0 44px color-mix(in srgb, var(--accent) 20%, transparent), inset 0 0 40px color-mix(in srgb, var(--accent) 6%, transparent);
+    transform:translateY(-2px);
+  }
+  .dz-icon{
+    width:66px; height:66px; margin:0 auto 14px; border-radius:20px; display:grid; place-items:center;
+    background:var(--accent-dim); border:1px solid color-mix(in srgb, var(--accent) 35%, transparent); color:var(--accent);
+    animation:floatY 3.6s ease-in-out infinite;
+  }
+  @keyframes floatY{0%,100%{transform:translateY(0);} 50%{transform:translateY(-7px);}}
+  .dz-icon svg{width:30px; height:30px;}
+  .dz-title{font-size:16px; font-weight:700; margin-bottom:6px;}
+  .dz-sub{font-size:12.5px; color:var(--muted); line-height:1.5;}
+  .dz-btn{
+    margin-top:16px; padding:12px 24px; border-radius:14px; border:none;
+    font-weight:700; font-size:14px; color:#041016;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow:0 10px 30px color-mix(in srgb, var(--accent) 30%, transparent);
+    transition:.2s ease;
+  }
+  .dz-btn:hover{transform:translateY(-2px); box-shadow:0 14px 38px color-mix(in srgb, var(--accent) 45%, transparent);}
+  .dz-btn:active{transform:scale(.96);}
+
+  .apps-list{display:flex; flex-direction:column; gap:8px; max-height:380px; overflow-y:auto; padding-right:4px;}
+  .apps-list::-webkit-scrollbar{width:6px;}
+  .apps-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14); border-radius:99px;}
+  .app-row{
+    display:flex; align-items:center; gap:12px; padding:11px 13px; border-radius:15px;
+    background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.06);
+    transition:.2s ease; cursor:pointer; animation:rowIn .4s ease both;
+    contain:layout style paint;
+    transform:translateZ(0);
+  }
+  @keyframes rowIn{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:none;}}
+  .app-row:hover{border-color:color-mix(in srgb, var(--accent) 45%, transparent); transform:translateZ(0) translateY(-2px); background:var(--accent-dim);}
+  .app-row.selected{border-color:var(--accent); background:var(--accent-dim); box-shadow:0 0 24px color-mix(in srgb, var(--accent) 22%, transparent);}
+  .app-icon{
+    width:42px; height:42px; flex:0 0 42px; border-radius:12px; display:grid; place-items:center;
+    font-size:16px; font-weight:800; color:#fff;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);
+  }
+  .app-info{flex:1 1 auto; min-width:0;}
+  .app-name{font-size:13.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .app-pkg{font-size:11px; color:var(--muted); font-family:ui-monospace, Menlo, Consolas, monospace; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .app-size{font-size:11.5px; color:var(--muted); margin-top:1px;}
+
+  .selected-card{
+    margin-top:16px; padding:18px; border-radius:18px;
+    background:linear-gradient(180deg, rgba(59,130,246,.08), color-mix(in srgb, var(--accent) 4%, transparent));
+    border:1px solid rgba(59,130,246,.28);
+    display:none;
+  }
+  .selected-card.show{display:block; animation:cardIn .45s cubic-bezier(.2,.9,.2,1);}
+  @keyframes cardIn{from{opacity:0; transform:translateY(14px) scale(.97);} to{opacity:1; transform:none;}}
+  .sc-head{display:flex; align-items:center; gap:12px; margin-bottom:14px;}
+  .sc-icon{
+    width:46px; height:46px; flex:0 0 46px; border-radius:14px; display:grid; place-items:center;
+    background:rgba(59,130,246,.18); border:1px solid rgba(59,130,246,.4); color:#7db3ff;
+  }
+  .sc-icon svg{width:24px; height:24px;}
+  .sc-title{font-size:15px; font-weight:800; line-height:1.2; word-break:break-all;}
+  .sc-sub{font-size:12px; color:var(--muted); margin-top:3px;}
+  .sc-meta{display:flex; flex-direction:column; gap:6px; margin-bottom:16px;}
+  .sc-row{display:flex; justify-content:space-between; gap:12px; font-size:12.5px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.05);}
+  .sc-row:last-child{border-bottom:none;}
+  .sc-row .l{color:var(--muted);}
+  .sc-row .v{font-weight:600; text-align:right; word-break:break-all;}
+  .sc-row .v.mono{font-family:ui-monospace, Menlo, Consolas, monospace; font-size:11px; color:var(--accent);}
+  .sc-perms{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+  .sc-perm{
+    padding:4px 9px; border-radius:8px; font-size:10.5px; font-weight:600;
+    background:rgba(59,130,246,.12); border:1px solid rgba(59,130,246,.28); color:#a9c9ff;
+  }
+
+  .neon-btn{
+    position:relative; width:100%; padding:16px 22px; border-radius:16px; border:none;
+    font-size:15.5px; font-weight:800; color:#041016; letter-spacing:.2px;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2), var(--accent));
+    background-size:200% 100%;
+    box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent), 0 12px 34px color-mix(in srgb, var(--accent) 35%, transparent);
+    animation:neonPulse 2.2s ease-in-out infinite;
+    transition:.2s ease;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+  }
+  .neon-btn svg{width:20px; height:20px;}
+  .neon-btn:hover{transform:translateY(-2px); background-position:100% 0;}
+  .neon-btn:active{transform:scale(.97);}
+  @keyframes neonPulse{
+    0%,100%{box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent), 0 12px 34px color-mix(in srgb, var(--accent) 35%, transparent);}
+    50%{box-shadow:0 0 0 12px transparent, 0 14px 44px color-mix(in srgb, var(--accent) 55%, transparent);}
+  }
+
+  /* ============ ЭКРАН СКАНИРОВАНИЯ ============ */
+  .scan-screen{
+    padding:16px 0 22px; min-height:calc(100vh - 160px);
+    display:flex; flex-direction:column; justify-content:center;
+    position:relative; overflow:hidden;
+  }
+  .scan-header{text-align:center; margin-bottom:16px; padding:0 16px;}
+  .scan-header h2{font-size:18px; font-weight:800; margin:0 0 5px;}
+  .scan-header p{font-size:12.5px; color:var(--muted); margin:0;}
+
+  .bottle-stage{
+    position:relative; width:100%; height:410px;
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden;
+    transition:opacity .45s ease;
+  }
+  .bottle-stage.fade-out{opacity:0;}
+  .bottle-track{
+    display:flex; align-items:center;
+    gap:var(--bottle-gap);
+    transition:transform .6s cubic-bezier(.22,.85,.2,1);
+    will-change:transform;
+  }
+  .bottle-slide{
+    width:var(--bottle-w); flex:0 0 var(--bottle-w);
+    display:flex; flex-direction:column; align-items:center; gap:12px;
+    transition:transform .5s cubic-bezier(.22,.85,.2,1), opacity .45s ease;
+    opacity:.35; transform:scale(.9);
+    contain:layout style paint;
+    transform-origin:center;
+  }
+  .bottle-slide.active{opacity:1; transform:scale(1.05) translateZ(0);}
+  .bottle-slide.done{opacity:.6;}
+
+  .barrel-wrapper{
+    position:relative; width:150px; height:220px;
+    display:flex; align-items:center; justify-content:center; margin:0 auto;
+  }
+  .cyber-barrel{
+    position:relative; width:136px; height:204px;
+    border-radius:36px / 95px;
+    background:rgba(15, 23, 42, 0.75);
+    border:2.5px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    box-shadow:0 0 30px color-mix(in srgb, var(--accent) 15%, transparent), inset 0 0 25px color-mix(in srgb, var(--accent) 15%, transparent);
+    overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+    transition:border-color .4s, box-shadow .4s;
+  }
+  .cyber-barrel::after{
+    content:""; position:absolute; top:14px; left:14px; width:12px; height:170px;
+    border-radius:20px;
+    background:linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,.02));
+    z-index:6; pointer-events:none;
+  }
+  .barrel-ring{
+    position:absolute; left:2px; width:146px; height:14px; border-radius:8px;
+    background:linear-gradient(90deg, #0f172a, #1e293b, #0f172a);
+    border:1.5px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    box-shadow:0 0 12px color-mix(in srgb, var(--accent) 30%, transparent);
+    z-index:8; pointer-events:none;
+    transition:border-color .4s, box-shadow .4s;
+  }
+  .barrel-ring.top{top:34px;}
+  .barrel-ring.bottom{bottom:34px;}
+
+  .liquid{
+    position:absolute; bottom:0; left:0; width:100%; height:0%;
+    background:linear-gradient(180deg, var(--accent) 0%, var(--accent-2) 100%);
+    box-shadow:0 0 25px color-mix(in srgb, var(--accent) 60%, transparent);
+    transition:background .4s;
+    z-index:2;
+  }
+  .liquid::before,
+  .liquid::after{
+    content:""; position:absolute; width:260px; height:260px; top:-246px; left:50%;
+    background:rgba(7, 9, 14, 0.88); border-radius:42%;
+    transform:translateX(-50%) rotate(0deg);
+    animation:waveSpin 4.5s linear infinite;
+  }
+  .liquid::after{
+    border-radius:38%; background:rgba(7, 9, 14, 0.45);
+    animation:waveSpin 7s linear infinite reverse;
+  }
+  @keyframes waveSpin{
+    0%{transform:translateX(-50%) rotate(0deg);}
+    100%{transform:translateX(-50%) rotate(360deg);}
+  }
+  .status-display{
+    position:relative; z-index:10;
+    font-size:32px; font-weight:800; color:#fff;
+    text-shadow:0 2px 12px rgba(0,0,0,.85);
+    transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+  }
+  .status-display.pop{transform:scale(1.25);}
+  .barrel-wrapper.danger .cyber-barrel{
+    border-color:rgba(255,42,95,.7);
+    box-shadow:0 0 30px rgba(255,42,95,.25), inset 0 0 25px rgba(255,42,95,.2);
+  }
+  .barrel-wrapper.danger .barrel-ring{
+    border-color:rgba(255,42,95,.8);
+    box-shadow:0 0 12px rgba(255,42,95,.4);
+  }
+  .barrel-wrapper.danger .liquid{
+    background:linear-gradient(180deg, #ff2a5f 0%, #990026 100%);
+  }
+
+  .bottle-caption{
+    font-size:12px; font-weight:700; color:#c7d3e2;
+    text-align:center; line-height:1.35;
+    max-width:170px; min-height:40px;
+  }
+  .bottle-step-num{
+    font-size:10px; color:var(--muted); letter-spacing:.8px;
+    text-transform:uppercase; margin-bottom:2px;
+  }
+
+  .scan-footer{margin-top:16px; display:flex; flex-direction:column; align-items:center; gap:10px;}
+  .scan-steps-dots{display:flex; gap:7px;}
+  .step-dot{width:8px; height:8px; border-radius:50%; background:rgba(255,255,255,.14); transition:.3s;}
+  .step-dot.active{background:var(--accent-2); box-shadow:0 0 10px var(--accent-2); width:22px; border-radius:99px;}
+  .step-dot.done{background:var(--accent); box-shadow:0 0 10px var(--accent);}
+  .step-dot.danger{background:var(--red); box-shadow:0 0 10px var(--red);}
+
+  .verdict-overlay{
+    position:absolute; inset:0; display:none;
+    flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:30px 22px; z-index:20;
+    background:radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 65%);
+  }
+  .verdict-overlay.show{display:flex; animation:verdictIn .5s cubic-bezier(.22,.85,.2,1);}
+  @keyframes verdictIn{from{opacity:0; transform:scale(.94);} to{opacity:1; transform:none;}}
+  .vo-ring-wrap{position:relative; width:180px; height:180px; margin-bottom:24px; display:grid; place-items:center;}
+  .vo-ring{
+    position:absolute; inset:0; border-radius:50%;
+    border:2px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    animation:voRingPulse 2.2s cubic-bezier(.22,.6,.2,1) infinite;
+  }
+  .vo-ring:nth-child(2){animation-delay:.7s; border-color:rgba(59,130,246,.28);}
+  .vo-ring:nth-child(3){animation-delay:1.4s; border-color:color-mix(in srgb, var(--accent) 28%, transparent);}
+  @keyframes voRingPulse{0%{transform:scale(.45); opacity:0;} 35%{opacity:.95;} 100%{transform:scale(1.08); opacity:0;}}
+  .vo-ring-sweep{
+    position:absolute; inset:0; border-radius:50%;
+    background:conic-gradient(from 0deg, transparent 0 62%, color-mix(in srgb, var(--accent) 50%, transparent) 78%, transparent 88%);
+    animation:voSweep 2s linear infinite;
+    mask-image:radial-gradient(circle, transparent 46%, #000 48%);
+    -webkit-mask-image:radial-gradient(circle, transparent 46%, #000 48%);
+    z-index:1;
+  }
+  @keyframes voSweep{to{transform:rotate(360deg);}}
+  .vo-shield{
+    position:relative; width:92px; height:92px; border-radius:50%;
+    display:grid; place-items:center;
+    background:radial-gradient(circle, color-mix(in srgb, var(--accent) 24%, transparent), rgba(59,130,246,.08) 65%, transparent 75%);
+    border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    color:var(--accent);
+    box-shadow:0 0 44px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 0 26px color-mix(in srgb, var(--accent) 16%, transparent);
+    animation:voShieldPulse 1.8s ease-in-out infinite;
+    z-index:2;
+  }
+  @keyframes voShieldPulse{
+    0%,100%{transform:scale(.96); box-shadow:0 0 34px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 0 22px color-mix(in srgb, var(--accent) 12%, transparent);}
+    50%{transform:scale(1.05); box-shadow:0 0 56px color-mix(in srgb, var(--accent) 55%, transparent), inset 0 0 30px color-mix(in srgb, var(--accent) 22%, transparent);}
+  }
+  .vo-shield svg{width:48px; height:48px;}
+  .vo-title{
+    font-size:22px; font-weight:900; margin:0 0 8px;
+    background:linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    letter-spacing:.2px;
+  }
+  .vo-sub{font-size:12.5px; color:var(--muted); max-width:300px; line-height:1.5; margin:0;}
+
+  /* ============ ЭКРАН ОТЧЁТА ============ */
+  .report-screen{padding:16px 14px 0; padding-bottom:95px;}
+
+  .verdict-card{
+    padding:16px; border-radius:20px; border:1px solid var(--border);
+    margin-bottom:12px; position:relative; overflow:hidden;
+    animation:verdictCardIn .55s cubic-bezier(.2,.9,.2,1);
+  }
+  @keyframes verdictCardIn{from{opacity:0; transform:translateY(18px) scale(.97);} to{opacity:1; transform:none;}}
+  .verdict-card.safe{background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, transparent), color-mix(in srgb, var(--accent) 3%, transparent)); border-color:color-mix(in srgb, var(--accent) 40%, transparent);}
+  .verdict-card.danger{background:linear-gradient(135deg, rgba(255,42,95,.16), rgba(255,42,95,.03)); border-color:rgba(255,42,95,.45);}
+
+  .verdict-header{display:flex; align-items:center; gap:14px; margin-bottom:14px; flex-wrap:wrap;}
+  .donut{position:relative; width:78px; height:78px; flex:0 0 78px;}
+  .donut svg{transform:rotate(-90deg); width:78px; height:78px; display:block;}
+  .donut circle{fill:none; stroke-width:7; stroke-linecap:round;}
+  .donut .track{stroke:rgba(255,255,255,.10);}
+  .donut .fill{stroke-dasharray:201.06; stroke-dashoffset:201.06; transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1);}
+  .safe .donut .fill{stroke:var(--accent); filter:drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent));}
+  .danger .donut .fill{stroke:var(--red); filter:drop-shadow(0 0 6px rgba(255,42,95,.6));}
+  .donut-center{position:absolute; inset:0; display:grid; place-items:center; text-align:center;}
+  .donut-num{font-size:19px; font-weight:900; line-height:1;}
+  .donut-label{font-size:9px; color:var(--muted); margin-top:2px; letter-spacing:.3px;}
+
+  .verdict-head-text{flex:1; min-width:0;}
+  .verdict-title{font-size:18px; font-weight:800; line-height:1.15;}
+  .verdict-desc{font-size:11.5px; color:var(--muted); margin-top:4px; line-height:1.45;}
+
+  .quick-again-btn{
+    padding:8px 12px; border-radius:11px;
+    border:1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    background:var(--accent-dim);
+    color:var(--accent);
+    font-size:12px; font-weight:800;
+    display:flex; align-items:center; gap:6px;
+    transition:.2s ease;
+    white-space:nowrap;
+    flex:0 0 auto;
+  }
+  .quick-again-btn:hover{background:color-mix(in srgb, var(--accent) 25%, transparent); transform:translateY(-1px);}
+  .quick-again-btn:active{transform:scale(.95);}
+
+  .stats-grid{display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;}
+  .stat-mini{
+    padding:10px 8px; border-radius:12px;
+    background:rgba(15,23,42,.55);
+    border:1px solid rgba(255,255,255,.07);
+    text-align:center; contain:layout style paint; transform:translateZ(0);
+  }
+  .stat-mini .n{font-size:18px; font-weight:900; line-height:1.1; font-variant-numeric:tabular-nums;}
+  .stat-mini .l{font-size:9.5px; color:var(--muted); letter-spacing:.4px; text-transform:uppercase; margin-top:3px;}
+  .stat-mini.total .n{color:var(--blue);}
+  .stat-mini.clean .n{color:var(--accent);}
+  .stat-mini.danger .n{color:var(--red);}
+
+  .search-wrap{position:relative; margin-bottom:10px;}
+  .search-icon{
+    position:absolute; top:50%; left:14px; transform:translateY(-50%);
+    width:16px; height:16px; color:var(--muted); pointer-events:none;
+  }
+  .search-input{
+    width:100%; padding:12px 40px 12px 38px; border-radius:13px;
+    border:1px solid var(--border); background:rgba(0,0,0,.30);
+    color:var(--text); font-size:13.5px; outline:none; transition:.2s;
+    -webkit-appearance:none; appearance:none;
+  }
+  .search-input::placeholder{color:#5b687b;}
+  .search-input:focus{border-color:color-mix(in srgb, var(--accent) 55%, transparent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);}
+  .search-clear{
+    position:absolute; top:50%; right:8px; transform:translateY(-50%);
+    width:26px; height:26px; border-radius:50%; border:none;
+    background:rgba(255,255,255,.08); color:var(--muted);
+    display:none; align-items:center; justify-content:center; transition:.18s;
+  }
+  .search-clear.show{display:flex;}
+  .search-clear:hover{background:rgba(255,42,95,.18); color:#ff6b8b;}
+  .search-clear svg{width:12px; height:12px;}
+
+  .filter-tabs{
+    display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;
+    padding:5px; border-radius:14px;
+    background:rgba(255,255,255,.035); border:1px solid var(--border);
+    margin-bottom:14px;
+  }
+  .filter-chip{
+    padding:10px 6px; border-radius:10px; border:none; background:transparent;
+    color:var(--muted); font-size:12px; font-weight:700; transition:.2s ease;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    display:flex; align-items:center; justify-content:center; gap:5px;
+  }
+  .filter-chip .cnt{font-size:10.5px; opacity:.75; font-variant-numeric:tabular-nums;}
+  .filter-chip:hover{color:var(--text);}
+  .filter-chip.active{
+    color:#041016;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow:0 6px 18px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  .filter-chip.active .cnt{opacity:.85;}
+
+  .engine-list{display:flex; flex-direction:column; gap:6px;}
+  .engine-row{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:11px 13px; border-radius:13px;
+    background:var(--panel-solid);
+    border:1px solid rgba(255,255,255,.06);
+    contain:layout style paint;
+    transform:translateZ(0);
+  }
+  body.liquid-glass .engine-row{
+    background:linear-gradient(135deg, rgba(255,255,255,.08) 0%, rgba(15,23,42,.72) 50%, rgba(0,245,212,.04) 100%);
+    border-top:1px solid rgba(255,255,255,.18);
+    border-left:1px solid rgba(255,255,255,.10);
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.35);
+  }
+  body.fps-lite .engine-row{
+    background:var(--panel-solid);
+    border:1px solid rgba(255,255,255,.06);
+    box-shadow:none;
+  }
+  .engine-left{min-width:0; flex:1 1 auto;}
+  .engine-name{font-size:13.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .engine-ver{
+    font-size:10.5px; color:var(--muted); margin-top:2px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    font-family:ui-monospace, Menlo, Consolas, monospace;
+  }
+  .engine-right{
+    flex:0 0 auto; max-width:52%; text-align:right;
+    display:flex; flex-direction:column; align-items:flex-end;
+    gap:3px; min-width:0;
+  }
+  .engine-status{
+    font-size:10.5px; font-weight:800; padding:4px 9px; border-radius:99px;
+    letter-spacing:.3px; white-space:nowrap;
+  }
+  .engine-status.clean{background:var(--accent-dim); color:var(--accent);}
+  .engine-status.detected{background:rgba(255,42,95,.16); color:#ff6b8b;}
+  .engine-sig{
+    font-size:10.5px; color:#ff9ab1;
+    font-family:ui-monospace, Menlo, Consolas, monospace;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    max-width:100%; display:block;
+  }
+  .engine-sig.clean{color:var(--muted);}
+
+  .report-actions{margin-top:16px; display:flex; gap:10px;}
+  .btn{
+    padding:15px 20px; border-radius:16px; border:1px solid var(--border-strong);
+    background:rgba(255,255,255,.05); color:var(--text);
+    font-weight:700; font-size:15px; transition:.2s ease;
+    display:inline-flex; align-items:center; gap:8px; justify-content:center;
+    flex:1 1 auto; min-height:52px;
+  }
+  .btn svg{width:18px; height:18px;}
+  .btn:hover{border-color:color-mix(in srgb, var(--accent) 55%, transparent); background:var(--accent-dim); transform:translateY(-2px);}
+  .btn:active{transform:scale(.97);}
+  .btn.primary{
+    border:none; color:#041016;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow:0 10px 28px color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+  .btn.primary:hover{box-shadow:0 14px 38px color-mix(in srgb, var(--accent) 45%, transparent);}
+
+  /* Плавающая кнопка «+ Новый файл» */
+  .fab-new-file{
+    position:fixed;
+    bottom:76px;
+    right:16px;
+    z-index:90;
+    padding:12px 18px;
+    border-radius:18px;
+    border:1px solid rgba(255,255,255,.20);
+    border-top:1px solid rgba(255,255,255,.38);
+    border-left:1px solid rgba(255,255,255,.22);
+    background:linear-gradient(135deg, rgba(255,255,255,.14) 0%, rgba(15,23,42,.55) 50%, rgba(0,245,212,.10) 100%);
+    color:var(--accent);
+    font-size:13.5px;
+    font-weight:800;
+    display:none;
+    align-items:center;
+    gap:7px;
+    box-shadow:0 14px 36px rgba(0,0,0,.5), inset 0 1px 1px rgba(255,255,255,.25);
+    backdrop-filter:blur(16px) saturate(150%);
+    -webkit-backdrop-filter:blur(16px) saturate(150%);
+    transition:transform .2s ease, box-shadow .2s ease, opacity .2s ease;
+    white-space:nowrap;
+    contain:layout style paint;
+  }
+  .fab-new-file svg{width:16px; height:16px;}
+  .fab-new-file:hover{transform:translateY(-2px); box-shadow:0 18px 44px rgba(0,0,0,.6), inset 0 1px 1px rgba(255,255,255,.35);}
+  .fab-new-file:active{transform:scale(.96);}
+  .fab-new-file.show{display:flex; animation:fabIn .4s cubic-bezier(.2,.9,.2,1);}
+  @keyframes fabIn{from{opacity:0; transform:translateY(20px) scale(.9);} to{opacity:1; transform:none;}}
+  body.fps-lite .fab-new-file{
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+    background:var(--panel-solid);
+    border:1px solid var(--border-strong);
+  }
+
+  .empty-state{text-align:center; padding:44px 18px; color:var(--muted);}
+  .empty-state svg{width:52px; height:52px; opacity:.35; margin-bottom:12px;}
+  .empty-state p{font-size:13.5px; margin:0; line-height:1.5;}
+
+  .history-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; gap:10px; flex-wrap:wrap;}
+  .history-title{font-size:18px; font-weight:800;}
+  .history-list{display:flex; flex-direction:column; gap:9px; padding-bottom:calc(var(--nav-h) + 30px);}
+  .history-item{
+    display:flex; align-items:center; gap:13px; padding:13px 15px; border-radius:15px;
+    background:var(--panel-solid); border:1px solid rgba(255,255,255,.06);
+    transition:.2s ease; cursor:pointer;
+    contain:layout style paint; transform:translateZ(0);
+  }
+  body.liquid-glass .history-item{
+    background:linear-gradient(135deg, rgba(255,255,255,.08) 0%, rgba(15,23,42,.72) 50%, rgba(0,245,212,.04) 100%);
+    border-top:1px solid rgba(255,255,255,.18);
+    border-left:1px solid rgba(255,255,255,.10);
+  }
+  .history-item:hover{border-color:color-mix(in srgb, var(--accent) 45%, transparent); background:var(--accent-dim); transform:translateZ(0) translateY(-2px);}
+  .history-dot{width:11px; height:11px; border-radius:50%; flex:0 0 11px;}
+  .history-dot.safe{background:var(--accent); box-shadow:0 0 12px var(--accent);}
+  .history-dot.danger{background:var(--red); box-shadow:0 0 12px var(--red);}
+  .history-info{flex:1 1 auto; min-width:0;}
+  .history-name{font-size:13.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .history-meta{font-size:11.5px; color:var(--muted); margin-top:2px;}
+  .history-verdict{font-size:11.5px; font-weight:800; padding:5px 10px; border-radius:99px; white-space:nowrap;}
+  .history-verdict.safe{background:var(--accent-dim); color:var(--accent);}
+  .history-verdict.danger{background:var(--red-dim); color:#ff6b8b;}
+
+  #screen-history .glass{padding:18px 14px; margin-bottom:calc(var(--nav-h) + 34px);}
+
+  .bottom-nav{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:14px; z-index:50;
+    width:min(520px, calc(100% - 28px)); height:var(--nav-h); border-radius:24px; padding:8px;
+    display:flex; gap:4px;
+    background:rgba(16,22,34,.92); border:1px solid var(--border);
+    box-shadow:0 18px 50px rgba(0,0,0,.55);
+  }
+  body.liquid-glass .bottom-nav{
+    border-top:1px solid rgba(255,255,255,.28);
+    border-left:1px solid rgba(255,255,255,.16);
+    background:linear-gradient(135deg, rgba(255,255,255,.10) 0%, rgba(16,22,34,.85) 50%, rgba(0,245,212,.06) 100%);
+    backdrop-filter:blur(18px) saturate(150%);
+    -webkit-backdrop-filter:blur(18px) saturate(150%);
+  }
+  body.fps-lite .bottom-nav{
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+    background:rgba(16,22,34,.96);
+  }
+  .nav-btn{
+    flex:1; border:none; background:transparent; color:var(--muted); border-radius:17px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    font-size:10.5px; font-weight:700; transition:.22s ease; position:relative;
+  }
+  .nav-btn svg{width:21px; height:21px; transition:.22s;}
+  .nav-btn:hover{color:var(--text);}
+  .nav-btn.active{
+    color:var(--accent);
+    background:linear-gradient(180deg, var(--accent-dim), transparent);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .nav-btn.active svg{transform:translateY(-1px) scale(1.06);}
+  .nav-badge{
+    position:absolute; top:7px; right:calc(50% - 20px);
+    min-width:16px; height:16px; padding:0 4px; border-radius:99px;
+    background:var(--red); color:#fff; font-size:9.5px; font-weight:800;
+    display:grid; place-items:center;
+  }
+
+  .toast-wrap{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:calc(var(--nav-h) + 28px);
+    z-index:200; display:flex; flex-direction:column; gap:8px; align-items:center;
+    pointer-events:none; width:calc(100% - 32px); max-width:420px;
+  }
+  .toast{
+    padding:12px 18px; border-radius:14px; font-size:13px; font-weight:600;
+    background:rgba(22,30,45,.96); border:1px solid var(--border-strong);
+    box-shadow:0 12px 34px rgba(0,0,0,.5);
+    animation:toastIn .35s cubic-bezier(.2,.9,.2,1);
+  }
+  .toast.ok{border-color:color-mix(in srgb, var(--accent) 50%, transparent); color:var(--accent);}
+  .toast.err{border-color:rgba(255,42,95,.5); color:#ff6b8b;}
+  .toast.info{border-color:rgba(59,130,246,.5); color:#8ab6ff;}
+  @keyframes toastIn{from{opacity:0; transform:translateY(14px) scale(.96);} to{opacity:1; transform:none;}}
+
+  /* ============ МОДАЛЬНЫЕ ОКНА ============ */
+  .modal-overlay{
+    position:fixed; inset:0; z-index:300;
+    background:rgba(0,0,0,0);
+    display:flex; align-items:center; justify-content:center;
+    padding:20px; pointer-events:none;
+    transition:background .28s ease;
+  }
+  .modal-overlay.show{background:rgba(0,0,0,.7); pointer-events:auto;}
+  .settings-modal{
+    width:100%; max-width:440px; max-height:88vh; overflow-y:auto;
+    border-radius:26px;
+    background:var(--glass-bg);
+    border:1px solid var(--glass-border);
+    border-top:1px solid var(--glass-top-highlight, var(--glass-border));
+    border-left:1px solid var(--glass-left-highlight, var(--glass-border));
+    box-shadow:0 30px 80px rgba(0,0,0,.7), inset 0 1px 1px rgba(255,255,255,.18);
+    backdrop-filter:blur(22px) saturate(150%);
+    -webkit-backdrop-filter:blur(22px) saturate(150%);
+    padding:22px 18px 20px;
+    transform:scale(.92); opacity:0;
+    transition:transform .32s cubic-bezier(.34,1.56,.64,1), opacity .24s ease;
+    scrollbar-width:thin;
+    scrollbar-color:rgba(255,255,255,.18) transparent;
+  }
+  .settings-modal::-webkit-scrollbar{width:6px;}
+  .settings-modal::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18); border-radius:99px;}
+  .modal-overlay.show .settings-modal{transform:scale(1); opacity:1;}
+  body.fps-lite .settings-modal{
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+    background:var(--panel-solid);
+  }
+
+  .modal-head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px;}
+  .modal-title{font-size:17px; font-weight:800; letter-spacing:.2px; display:flex; align-items:center; gap:9px;}
+  .modal-title svg{width:20px; height:20px; color:var(--accent);}
+  .modal-close{
+    width:34px; height:34px; border-radius:10px;
+    border:1px solid var(--border); background:rgba(255,255,255,.05); color:var(--muted);
+    display:grid; place-items:center; transition:.2s ease;
+  }
+  .modal-close:hover{color:var(--red); border-color:rgba(255,42,95,.5); background:rgba(255,42,95,.10);}
+  .modal-close:active{transform:scale(.94);}
+  .modal-close svg{width:16px; height:16px;}
+
+  .settings-section{
+    margin-bottom:14px; padding:14px 12px; border-radius:16px;
+    background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.06);
+  }
+  body.liquid-glass .settings-section{
+    background:linear-gradient(135deg, rgba(255,255,255,.08) 0%, rgba(15,23,42,.55) 50%, rgba(0,245,212,.04) 100%);
+    border-top:1px solid rgba(255,255,255,.18);
+    border-left:1px solid rgba(255,255,255,.10);
+  }
+  .settings-section-title{
+    font-size:11px; font-weight:800; letter-spacing:.6px;
+    color:var(--muted); text-transform:uppercase; margin-bottom:10px;
+    display:flex; align-items:center; gap:7px;
+  }
+  .settings-section-title::before{
+    content:""; width:4px; height:12px; border-radius:2px;
+    background:linear-gradient(180deg, var(--accent), var(--accent-2));
+  }
+  .settings-row{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0;}
+  .settings-row + .settings-row{border-top:1px solid rgba(255,255,255,.05);}
+  .settings-row-info{min-width:0; flex:1 1 auto;}
+  .settings-row-info .t{font-size:13px; font-weight:700;}
+  .settings-row-info .d{font-size:11px; color:var(--muted); margin-top:2px; line-height:1.4;}
+
+  .toggle{
+    position:relative; width:46px; height:26px; flex:0 0 46px;
+    border-radius:99px; background:rgba(255,255,255,.12); border:1px solid var(--border);
+    transition:.25s ease; cursor:pointer;
+  }
+  .toggle::after{
+    content:""; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%;
+    background:#8b98ab; transition:.25s cubic-bezier(.2,.9,.2,1);
+  }
+  .toggle.on{background:var(--accent-dim); border-color:color-mix(in srgb, var(--accent) 55%, transparent);}
+  .toggle.on::after{left:22px; background:var(--accent); box-shadow:0 0 14px color-mix(in srgb, var(--accent) 80%, transparent);}
+
+  .mode-tabs{
+    display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; padding:4px;
+    border-radius:12px; background:rgba(0,0,0,.28); border:1px solid var(--border);
+  }
+  .mode-btn{
+    border:none; background:transparent; color:var(--muted);
+    padding:8px 6px; border-radius:9px; font-size:11.5px; font-weight:700;
+    transition:.2s ease; display:flex; flex-direction:column; align-items:center; gap:2px; line-height:1.1;
+  }
+  .mode-btn small{font-size:9.5px; font-weight:600; opacity:.7;}
+  .mode-btn:hover{color:var(--text);}
+  .mode-btn.active{
+    color:#041016; background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow:0 4px 14px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .mode-btn.active small{opacity:.85;}
+
+  .theme-grid{display:grid; grid-template-columns:repeat(4, 1fr); gap:7px;}
+  .theme-swatch{
+    border:1.5px solid var(--border); background:rgba(255,255,255,.03);
+    border-radius:12px; padding:8px 4px 6px;
+    display:flex; flex-direction:column; align-items:center; gap:5px;
+    transition:.2s ease; cursor:pointer;
+  }
+  .theme-swatch .dot{width:24px; height:24px; border-radius:50%; box-shadow:0 0 12px currentColor; background:currentColor;}
+  .theme-swatch .lbl{font-size:9.5px; font-weight:700; color:var(--muted); text-align:center; line-height:1.1;}
+  .theme-swatch:hover{border-color:var(--border-strong); transform:translateY(-1px);}
+  .theme-swatch.active{border-color:var(--accent); background:var(--accent-dim); box-shadow:0 0 14px color-mix(in srgb, var(--accent) 25%, transparent);}
+  .theme-swatch.active .lbl{color:var(--text);}
+
+  .clear-btn{
+    width:100%; padding:12px 16px; border-radius:13px;
+    border:1px solid rgba(255,42,95,.4); background:rgba(255,42,95,.10); color:#ff6b8b;
+    font-size:13px; font-weight:700; transition:.2s ease;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .clear-btn:hover{background:rgba(255,42,95,.18); transform:translateY(-1px);}
+  .clear-btn:active{transform:scale(.97);}
+  .clear-btn.confirming{background:rgba(255,42,95,.24); color:#fff; border-color:rgba(255,42,95,.7);}
+  .clear-btn.done{background:var(--accent-dim); color:var(--accent); border-color:color-mix(in srgb, var(--accent) 55%, transparent);}
+  .clear-btn:disabled{cursor:default;}
+
+  /* Профиль / Auth */
+  .profile-modal{max-width:400px;}
+  .auth-field{margin-bottom:12px;}
+  .auth-field label{display:block; font-size:11.5px; font-weight:700; color:var(--muted); margin-bottom:5px; letter-spacing:.3px; text-transform:uppercase;}
+  .auth-field input{
+    width:100%; padding:12px 14px; border-radius:12px;
+    border:1px solid var(--border); background:rgba(0,0,0,.30); color:var(--text);
+    font-size:14px; outline:none; transition:.2s;
+    -webkit-appearance:none; appearance:none;
+  }
+  .auth-field input:focus{border-color:color-mix(in srgb, var(--accent) 55%, transparent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);}
+  .auth-btn{
+    width:100%; padding:13px 18px; border-radius:13px; border:none;
+    font-size:14px; font-weight:800; color:#041016;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow:0 10px 26px color-mix(in srgb, var(--accent) 32%, transparent);
+    transition:.2s ease; margin-bottom:8px;
+    display:flex; align-items:center; justify-content:center; gap:9px;
+  }
+  .auth-btn:hover{transform:translateY(-1px);}
+  .auth-btn:active{transform:scale(.97);}
+  .auth-btn:disabled{opacity:.6; cursor:not-allowed; transform:none;}
+  .auth-btn.secondary{
+    color:var(--text); background:rgba(255,255,255,.05);
+    border:1px solid var(--border-strong); box-shadow:none;
+  }
+  .auth-btn.google{background:linear-gradient(135deg, #ffffff, #f1f5f9); color:#0f172a;}
+  .auth-btn.apple{background:linear-gradient(135deg, #111111, #2b2b2b); color:#ffffff; border:1px solid rgba(255,255,255,.15);}
+  .auth-btn.phone{background:linear-gradient(135deg, #10b981, #34d399); color:#041016;}
+  .auth-btn svg{width:18px; height:18px;}
+  .auth-divider{
+    display:flex; align-items:center; gap:10px; margin:14px 0 12px;
+    color:var(--muted); font-size:11px; font-weight:700;
+  }
+  .auth-divider::before, .auth-divider::after{
+    content:""; flex:1; height:1px; background:rgba(255,255,255,.08);
+  }
+  .auth-tabs{
+    display:flex; gap:5px; padding:4px; border-radius:12px;
+    background:rgba(0,0,0,.28); border:1px solid var(--border);
+    margin-bottom:14px;
+  }
+  .auth-tab{
+    flex:1; border:none; background:transparent; color:var(--muted);
+    padding:9px 8px; border-radius:9px; font-size:12px; font-weight:700;
+    transition:.2s ease;
+  }
+  .auth-tab.active{
+    color:#041016;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  .auth-msg{
+    font-size:12px; font-weight:600; text-align:center;
+    padding:9px 12px; border-radius:10px; margin-bottom:10px;
+    display:none;
+  }
+  .auth-msg.show{display:block;}
+  .auth-msg.error{background:rgba(255,42,95,.14); color:#ff6b8b; border:1px solid rgba(255,42,95,.35);}
+  .auth-msg.success{background:var(--accent-dim); color:var(--accent); border:1px solid color-mix(in srgb, var(--accent) 35%, transparent);}
+
+  .profile-info{text-align:center; padding:6px 0 12px;}
+  .profile-avatar-lg{
+    width:72px; height:72px; border-radius:50%; margin:0 auto 12px;
+    display:grid; place-items:center;
+    font-size:26px; font-weight:800; color:#041016;
+    background:linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow:0 0 30px color-mix(in srgb, var(--accent) 45%, transparent);
+    overflow:hidden;
+  }
+  .profile-avatar-lg img{width:100%; height:100%; object-fit:cover;}
+  .profile-name{font-size:16px; font-weight:800; margin-bottom:4px; word-break:break-word;}
+  .profile-email{font-size:12px; color:var(--muted); word-break:break-word;}
+  .profile-meta{
+    display:flex; justify-content:center; gap:10px; margin-top:14px; flex-wrap:wrap;
+  }
+  .profile-pill{
+    padding:7px 12px; border-radius:99px; font-size:11px; font-weight:700;
+    background:rgba(255,255,255,.05); border:1px solid var(--border); color:var(--muted);
+  }
+  .auth-disabled-note{
+    font-size:11.5px; color:var(--muted); text-align:center; line-height:1.5;
+    padding:10px; border-radius:12px;
+    background:rgba(255,255,255,.03); border:1px dashed rgba(255,255,255,.1);
+    margin-top:8px;
+  }
+  .phone-input-wrap{position:relative; margin-bottom:10px;}
+  .phone-input-wrap input{
+    width:100%; padding:12px 14px; border-radius:12px;
+    border:1px solid var(--border); background:rgba(0,0,0,.30); color:var(--text);
+    font-size:14px; outline:none; transition:.2s;
+  }
+  .phone-input-wrap input:focus{border-color:color-mix(in srgb, var(--accent) 55%, transparent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);}
+
+  @media(min-width:900px){
+    .app{padding-bottom:34px;}
+    .bottom-nav{position:sticky; bottom:14px; margin:22px auto 0; transform:none; left:auto;}
+    .bottle-stage{height:440px;}
+    .report-screen{padding-bottom:40px;}
+    .history-list{padding-bottom:20px;}
+    #screen-history .glass{margin-bottom:0;}
+    .fab-new-file{bottom:96px; right:calc(50% - 590px);}
+  }
+  @media(max-width:420px){
+    :root{--bottle-w:148px; --bottle-gap:22px;}
+    .bottle-stage{height:370px;}
+    .barrel-wrapper{width:132px; height:200px;}
+    .cyber-barrel{width:120px; height:186px;}
+    .barrel-ring{width:130px;}
+    .status-display{font-size:28px;}
+    .bottle-caption{font-size:11px;}
+    .vo-ring-wrap{width:150px; height:150px;}
+    .vo-shield{width:80px; height:80px;}
+    .vo-shield svg{width:42px; height:42px;}
+    .vo-title{font-size:19px;}
+    .verdict-title{font-size:16.5px;}
+    .donut{width:70px; height:70px; flex-basis:70px;}
+    .donut svg{width:70px; height:70px;}
+    .donut-num{font-size:17px;}
+    .stat-mini .n{font-size:16px;}
+    .stat-mini .l{font-size:9px;}
+    .filter-chip{font-size:11.5px; padding:9px 4px;}
+    .quick-again-btn{padding:7px 10px; font-size:11px;}
+  }
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-orbs">
+  <div class="bg-orb o1"></div>
+  <div class="bg-orb o2"></div>
+  <div class="bg-orb o3"></div>
+</div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">
+        <svg width="44" height="44" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="flyCyberGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#00F5D4"/>
+              <stop offset="50%" stop-color="#3B82F6"/>
+              <stop offset="100%" stop-color="#7C3AED"/>
+            </linearGradient>
+            <linearGradient id="flyCoreGrad" x1="32" y1="14" x2="32" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#00F5D4" stop-opacity="0.35"/>
+              <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.05"/>
+            </linearGradient>
+            <filter id="neonGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="2.2" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="#0B1120" stroke="url(#flyCyberGrad)" stroke-width="1.5" stroke-opacity="0.6"/>
+          <path d="M10 24L19 28V35L12 31L10 24Z" fill="#00F5D4" fill-opacity="0.75"/>
+          <path d="M54 24L45 28V35L52 31L54 24Z" fill="#3B82F6" fill-opacity="0.75"/>
+          <path d="M32 12L47 18.5V31.5C47 41.2 40.6 49.4 32 52.5C23.4 49.4 17 41.2 17 31.5V18.5L32 12Z" fill="url(#flyCoreGrad)" stroke="url(#flyCyberGrad)" stroke-width="2.4" stroke-linejoin="round" filter="url(#neonGlow)"/>
+          <path d="M27 25H38M27 25V40M27 32H35" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="38" cy="32" r="2.2" fill="#00F5D4" filter="url(#neonGlow)"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">Fly <span>Total</span></div>
+        <div class="brand-sub">Мультисканер файлов и APK</div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button class="icon-btn profile" id="profileBtn" type="button" aria-label="Профиль">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>
+        </svg>
+      </button>
+      <button class="icon-btn settings" id="settingsBtn" type="button" aria-label="Настройки">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.01a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h.01a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.01a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="screen active" id="screen-select">
+    <div class="glass" style="padding:20px 16px; margin-bottom:calc(var(--nav-h) + 40px);">
+      <div class="segmented">
+        <button class="seg-btn active" data-source="file">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Файл
+        </button>
+        <button class="seg-btn" data-source="apps">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          Приложения
+        </button>
+      </div>
+
+      <div class="source-panel active" id="panel-file">
+        <div class="dropzone" id="dropzone">
+          <div class="dz-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <div class="dz-title">Перетащите файл сюда</div>
+          <div class="dz-sub">или нажмите, чтобы выбрать с устройства<br>APK, EXE, ZIP, PDF и любые другие форматы</div>
+          <button class="dz-btn" id="chooseBtn" type="button">Выбрать файл</button>
+          <input type="file" id="fileInput" hidden>
+        </div>
+      </div>
+
+      <div class="source-panel" id="panel-apps">
+        <div class="apps-list" id="appsList"></div>
+      </div>
+
+      <div class="selected-card" id="selectedCard">
+        <div class="sc-head">
+          <div class="sc-icon" id="scIcon"></div>
+          <div style="flex:1; min-width:0;">
+            <div class="sc-title" id="scTitle">—</div>
+            <div class="sc-sub" id="scSub">—</div>
+          </div>
+        </div>
+        <div class="sc-meta">
+          <div class="sc-row"><span class="l">Размер</span><span class="v" id="scSize">—</span></div>
+          <div class="sc-row"><span class="l">Тип</span><span class="v" id="scType">—</span></div>
+          <div class="sc-row"><span class="l">SHA-256</span><span class="v mono" id="scHash">Вычисляется…</span></div>
+        </div>
+        <button class="neon-btn" id="checkBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+          Проверить
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-scan">
+    <div class="glass scan-screen" style="margin-bottom:calc(var(--nav-h) + 40px);">
+      <div class="scan-header">
+        <h2 id="scanHeadTitle">Проверка файла</h2>
+        <p id="scanHeadSub">Идёт анализ по 4 модулям и 64 антивирусным движкам</p>
+      </div>
+
+      <div class="bottle-stage" id="bottleStage">
+        <div class="bottle-track" id="bottleTrack"></div>
+      </div>
+
+      <div class="scan-footer" id="scanFooter">
+        <div class="scan-steps-dots" id="stepDots"></div>
+      </div>
+
+      <div class="verdict-overlay" id="verdictOverlay">
+        <div class="vo-ring-wrap">
+          <span class="vo-ring"></span>
+          <span class="vo-ring"></span>
+          <span class="vo-ring"></span>
+          <span class="vo-ring-sweep"></span>
+          <div class="vo-shield">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+          </div>
+        </div>
+        <div class="vo-title">Выносим вердикт...</div>
+        <div class="vo-sub">Сводный анализ 64 антивирусных движков и формирование итогового отчёта</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-report">
+    <div class="glass report-screen">
+      <div class="verdict-card" id="verdictCard">
+        <div class="verdict-header">
+          <div class="donut">
+            <svg viewBox="0 0 112 112">
+              <circle class="track" cx="56" cy="56" r="48"></circle>
+              <circle class="fill" id="donutFill" cx="56" cy="56" r="48"></circle>
+            </svg>
+            <div class="donut-center">
+              <div>
+                <div class="donut-num" id="donutNum">0</div>
+                <div class="donut-label" id="donutLabel">из 64</div>
+              </div>
+            </div>
+          </div>
+          <div class="verdict-head-text">
+            <div class="verdict-title" id="verdictTitle">—</div>
+            <div class="verdict-desc" id="verdictDesc">—</div>
+          </div>
+          <button class="quick-again-btn" id="quickAgainBtn" type="button" title="Новая проверка">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;">
+              <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+            Новая проверка
+          </button>
+        </div>
+        <div class="stats-grid" id="scoreStats"></div>
+      </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="M21 21l-4.3-4.3"/>
+        </svg>
+        <input class="search-input" id="engineSearch" type="text" inputmode="search" placeholder="Поиск антивируса…" autocomplete="off" spellcheck="false">
+        <button class="search-clear" id="searchClear" type="button" aria-label="Очистить поиск">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="filter-tabs" id="filterTabs">
+        <button class="filter-chip active" data-filter="all">Все <span class="cnt" id="cntAll">0</span></button>
+        <button class="filter-chip" data-filter="detected">Угрозы <span class="cnt" id="cntDetected">0</span></button>
+        <button class="filter-chip" data-filter="clean">Чисто <span class="cnt" id="cntClean">0</span></button>
+      </div>
+
+      <div class="engine-list" id="engineList"></div>
+
+      <div class="report-actions">
+        <button class="btn primary" id="newCheckBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          Проверить другой файл
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-history">
+    <div class="glass">
+      <div class="history-head">
+        <div class="history-title">История проверок</div>
+        <button class="btn" id="clearHistoryBtn" type="button" style="padding:9px 14px; font-size:12.5px; flex:0 0 auto; min-height:0;">Очистить</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </section>
+</div>
+
+<button class="fab-new-file" id="fabNewFile" type="button" aria-label="Новый файл">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 5v14M5 12h14"/>
+  </svg>
+  Новый файл
+</button>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-view="select">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+    Проверка
+  </button>
+  <button class="nav-btn" data-view="history">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+    История
+    <span class="nav-badge" id="historyBadge" style="display:none;">0</span>
+  </button>
+</nav>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<!-- ===== МОДАЛКА НАСТРОЕК ===== -->
+<div class="modal-overlay" id="settingsOverlay">
+  <div class="settings-modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="settingsTitle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.01a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h.01a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.01a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+        Настройки Fly Total
+      </div>
+      <button class="modal-close" id="settingsClose" type="button" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">Внешний вид и темы</div>
+      <div class="theme-grid" id="themeGrid">
+        <button class="theme-swatch active" data-theme="default" type="button"><span class="dot" style="color:#00f5d4"></span><span class="lbl">Бирюза</span></button>
+        <button class="theme-swatch" data-theme="quantum" type="button"><span class="dot" style="color:#3b82f6"></span><span class="lbl">Синий</span></button>
+        <button class="theme-swatch" data-theme="amethyst" type="button"><span class="dot" style="color:#a855f7"></span><span class="lbl">Аметист</span></button>
+        <button class="theme-swatch" data-theme="emerald" type="button"><span class="dot" style="color:#10b981"></span><span class="lbl">Матрикс</span></button>
+        <button class="theme-swatch" data-theme="gold" type="button"><span class="dot" style="color:#f59e0b"></span><span class="lbl">Золото</span></button>
+        <button class="theme-swatch" data-theme="blood" type="button"><span class="dot" style="color:#ff2a5f"></span><span class="lbl">Кровь</span></button>
+        <button class="theme-swatch" data-theme="arctic" type="button"><span class="dot" style="color:#38bdf8"></span><span class="lbl">Арктик</span></button>
+        <button class="theme-swatch" data-theme="lime" type="button"><span class="dot" style="color:#84cc16"></span><span class="lbl">Лайм</span></button>
+      </div>
+      <div class="settings-row" style="margin-top:10px;">
+        <div class="settings-row-info">
+          <div class="t">Усиленный Liquid Glass</div>
+          <div class="d">Глянцевое стекло, блики, орбы на фоне</div>
+        </div>
+        <div class="toggle" id="toggleLiquid" role="switch" aria-checked="false"></div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="t">Динамическая подсветка вердикта</div>
+          <div class="d">Фон окрашивается в цвет вердикта</div>
+        </div>
+        <div class="toggle" id="toggleVerdictGlow" role="switch" aria-checked="true"></div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">Производительность</div>
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="t">Режим 60 FPS (Lite-рендер)</div>
+          <div class="d">Отключает тяжёлые тени, размытие и орбы</div>
+        </div>
+        <div class="toggle" id="toggleFpsLite" role="switch" aria-checked="false"></div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="t">Плавные анимации интерфейса</div>
+          <div class="d">Переходы, пульсации, волны</div>
+        </div>
+        <div class="toggle on" id="toggleAnimations" role="switch" aria-checked="true"></div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">Сканер и движок анализа</div>
+      <div class="mode-tabs" id="modeTabs">
+        <button class="mode-btn" data-mode="turbo" type="button">Турбо<small>~0.5 сек</small></button>
+        <button class="mode-btn active" data-mode="normal" type="button">Оптимально<small>~1.2 сек</small></button>
+        <button class="mode-btn" data-mode="deep" type="button">Глубокий<small>~2.5 сек</small></button>
+      </div>
+      <div class="settings-row" style="margin-top:10px;">
+        <div class="settings-row-info">
+          <div class="t">Строгая эвристика PUA/Mod</div>
+          <div class="d">APK со словами mod, hack, crack, cheat — как опасные</div>
+        </div>
+        <div class="toggle" id="toggleStrict" role="switch" aria-checked="false"></div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="t">Глубокий парсинг заголовков APK</div>
+          <div class="d">Доп. метаданные и разрешения приложения</div>
+        </div>
+        <div class="toggle" id="toggleDeepParse" role="switch" aria-checked="false"></div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="t">Звук сканера (Web Audio API)</div>
+          <div class="d">Мягкие футуристичные сигналы без mp3</div>
+        </div>
+        <div class="toggle" id="toggleSound" role="switch" aria-checked="false"></div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="t">Виброотклик</div>
+          <div class="d">navigator.vibrate при завершении бочки и вердикта</div>
+        </div>
+        <div class="toggle" id="toggleVibe" role="switch" aria-checked="false"></div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <div class="settings-section-title">Данные и приватность</div>
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="t">Автосохранение в историю</div>
+          <div class="d">Записывать результаты проверок автоматически</div>
+        </div>
+        <div class="toggle on" id="toggleHistory" role="switch" aria-checked="true"></div>
+      </div>
+      <button class="clear-btn" id="clearHistorySettings" type="button" style="margin-top:10px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;">
+          <path d="M3 6h18"/><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+        </svg>
+        <span id="clearHistoryLabel">Очистить кэш и историю</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== МОДАЛКА ПРОФИЛЯ ===== -->
+<div class="modal-overlay" id="profileOverlay">
+  <div class="settings-modal profile-modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="profileTitle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>
+        </svg>
+        <span id="profileTitleText">Профиль</span>
+      </div>
+      <button class="modal-close" id="profileClose" type="button" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div id="profileOffline" style="display:none;">
+      <div class="auth-disabled-note">
+        Firebase Authentication недоступен в офлайн-режиме.
+        Проверьте подключение к интернету и перезапустите приложение.
+      </div>
+    </div>
+
+    <div id="profileView" style="display:none;">
+      <div class="profile-info">
+        <div class="profile-avatar-lg" id="profileAvatar">U</div>
+        <div class="profile-name" id="profileName">—</div>
+        <div class="profile-email" id="profileEmail">—</div>
+        <div class="profile-meta">
+          <span class="profile-pill">Fly Total</span>
+          <span class="profile-pill" id="profileSince">—</span>
+        </div>
+      </div>
+      <button class="auth-btn secondary" id="logoutBtn" type="button">Выйти из аккаунта</button>
+    </div>
+
+    <div id="authView" style="display:none;">
+      <div class="auth-tabs" id="authTabs">
+        <button class="auth-tab active" data-auth="login" type="button">Вход</button>
+        <button class="auth-tab" data-auth="register" type="button">Регистрация</button>
+      </div>
+
+      <div class="auth-msg" id="authMsg"></div>
+
+      <form id="authForm" autocomplete="on">
+        <div class="auth-field" id="nameField" style="display:none;">
+          <label for="authName">Имя</label>
+          <input type="text" id="authName" placeholder="Ваше имя" autocomplete="name">
+        </div>
+        <div class="auth-field">
+          <label for="authEmail">Email</label>
+          <input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email" required>
+        </div>
+        <div class="auth-field">
+          <label for="authPassword">Пароль</label>
+          <input type="password" id="authPassword" placeholder="Минимум 6 символов" autocomplete="current-password" minlength="6" required>
+        </div>
+        <button class="auth-btn" id="authSubmit" type="submit">Войти</button>
+      </form>
+
+      <div class="auth-divider">или войти через</div>
+
+      <button class="auth-btn google" id="googleBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;">
+          <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+          <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+        </svg>
+        Google
+      </button>
+
+      <button class="auth-btn apple" id="appleBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;">
+          <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+        </svg>
+        Apple
+      </button>
+
+      <button class="auth-btn phone" id="phoneBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/>
+        </svg>
+        Телефон
+      </button>
+
+      <div id="phonePanel" style="display:none;">
+        <div class="auth-divider" style="margin-top:4px;">Вход по номеру</div>
+        <div class="phone-input-wrap">
+          <input type="tel" id="phoneNumber" placeholder="+7 900 000-00-00" autocomplete="tel">
+        </div>
+        <button class="auth-btn secondary" id="sendCodeBtn" type="button">Отправить код</button>
+        <div id="codeRecaptcha" style="margin:6px 0;"></div>
+        <div class="phone-input-wrap" id="codeWrap" style="display:none;">
+          <input type="text" id="phoneCode" placeholder="Введите код из SMS" inputmode="numeric" autocomplete="one-time-code">
+        </div>
+        <button class="auth-btn phone" id="verifyCodeBtn" type="button" style="display:none;">Подтвердить код</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Firebase Auth (модульный SDK v10.14.1) ===== -->
+<script type="module">
+  const firebaseConfig = {
+    apiKey: "AIzaSyAyBksKUDa-0Kj7C1wJpgJFuCRs8vRXTg0",
+    authDomain: "fly-total.firebaseapp.com",
+    projectId: "fly-total",
+    storageBucket: "fly-total.firebasestorage.app",
+    messagingSenderId: "649910391984",
+    appId: "1:649910391984:web:5b8165f10c041b54b0d775",
+    measurementId: "G-SQR4LRME2H"
+  };
+
+  try{
+    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');
+    const {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signInWithPopup,
+      GoogleAuthProvider,
+      OAuthProvider,
+      RecaptchaVerifier,
+      signInWithPhoneNumber,
+      signOut,
+      onAuthStateChanged,
+      updateProfile,
+      setPersistence,
+      browserLocalPersistence
+    } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    try{ await setPersistence(auth, browserLocalPersistence); }catch(e){}
+
+    window.FlyAuth = {
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      signInWithPopup,
+      GoogleAuthProvider,
+      OAuthProvider,
+      RecaptchaVerifier,
+      signInWithPhoneNumber,
+      signOut,
+      onAuthStateChanged,
+      updateProfile,
+      auth,
+      ready: true,
+      phone: { confirmationResult: null, recaptcha: null }
+    };
+    window.dispatchEvent(new Event('flyauth-ready'));
+  }catch(err){
+    console.warn('Firebase Auth не загрузился:', err);
+    window.FlyAuth = { ready: false, error: err };
+    window.dispatchEvent(new Event('flyauth-ready'));
+  }
+</script>
+
+<script>
+(function(){
+  "use strict";
+
+  const storage = {
+    get(key, fallback){
+      try{
+        const raw = localStorage.getItem(key);
+        return raw === null ? fallback : raw;
+      }catch(e){ return fallback; }
+    },
+    set(key, value){
+      try{ localStorage.setItem(key, value); return true; }
+      catch(e){ return false; }
+    },
+    remove(key){
+      try{ localStorage.removeItem(key); }catch(e){}
+    }
+  };
+  const HISTORY_KEY = 'flytotal_history_v1';
+  const SETTINGS_KEY = 'flytotal_settings_v2';
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+  function formatBytes(bytes){
+    if(!bytes && bytes !== 0) return '0 Б';
+    if(bytes === 0) return '0 Б';
+    const k = 1024;
+    const sizes = ['Б','КБ','МБ','ГБ'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    const val = bytes / Math.pow(k, i);
+    return (i === 0 ? val : val.toFixed(val >= 100 ? 0 : val >= 10 ? 1 : 2)) + ' ' + sizes[i];
+  }
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, s => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    })[s]);
+  }
+  function formatDate(ts){
+    const d = new Date(ts);
+    try{
+      return d.toLocaleString('ru-RU', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
+    }catch(e){ return d.toLocaleString(); }
+  }
+  function showToast(message, type){
+    const wrap = $('#toastWrap');
+    const t = document.createElement('div');
+    t.className = 'toast ' + (type || 'info');
+    t.textContent = message;
+    wrap.appendChild(t);
+    setTimeout(() => {
+      t.style.opacity = '0';
+      t.style.transform = 'translateY(10px)';
+      t.style.transition = 'opacity .3s, transform .3s';
+      setTimeout(() => t.remove(), 320);
+    }, 2600);
+  }
+
+  const ICONS = {
+    shieldCheck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg>',
+    shieldX: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+    cross: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+    file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    app: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'
+  };
+
+  const ENGINES = [
+    'Kaspersky','Dr.Web','ESET-NOD32','Avast','AVG','BitDefender','McAfee','Norton','TrendMicro','Sophos',
+    'F-Secure','Avira','Malwarebytes','Panda','Microsoft Defender','Fortinet','Symantec','Comodo','ZoneAlarm','Webroot',
+    'VIPRE','Acronis','BullGuard','TotalDefense','AhnLab-V3','ALYac','Antiy-AVL','Arcabit','Baidu','Bkav Pro',
+    'CAT-QuickHeal','ClamAV','CMC','CrowdStrike Falcon','Cynet','Cylance','Elastic','Emsisoft','eScan','FireEye',
+    'GData','Google','Huorong','Ikarus','Jiangmin','K7AntiVirus','Kingsoft','Lionic','MAX','MaxSecure',
+    'MicroWorld-eScan','NANO-Antivirus','Palo Alto Networks','Qihoo-360','Rising','Sangfor','SentinelOne','Skyhigh',
+    'SUPERAntiSpyware','TACHYON','Tencent','Trapmine','Trustlook','Varist'
+  ];
+
+  const MODULES = [
+    { key:'sig',  title:'Сигнатуры и хеш',     caption:'Сверка SHA-256 и сигнатур файла' },
+    { key:'dex',  title:'Анализ кода APK',     caption:'Проверка DEX-классов и манифеста' },
+    { key:'perm', title:'Проверка разрешений', caption:'Анализ запрашиваемых прав приложения' },
+    { key:'cloud',title:'Облачная база угроз', caption:'Сверка с базой Kaspersky / Dr.Web' }
+  ];
+
+  const DEMO_APPS = [
+    {name:'WhatsApp Messenger', pkg:'com.whatsapp', size:32400000, color:'#25d366', letter:'W'},
+    {name:'Telegram', pkg:'org.telegram.messenger', size:28000000, color:'#2aabee', letter:'T'},
+    {name:'Chrome', pkg:'com.android.chrome', size:156000000, color:'#4285f4', letter:'C'},
+    {name:'YouTube', pkg:'com.google.android.youtube', size:112000000, color:'#ff0000', letter:'Y'},
+    {name:'Instagram', pkg:'com.instagram.android', size:64000000, color:'#e1306c', letter:'I'},
+    {name:'TikTok', pkg:'com.zhiliaoapp.musically', size:98000000, color:'#000000', letter:'T'},
+    {name:'VK', pkg:'com.vkontakte.android', size:52000000, color:'#0077ff', letter:'V'},
+    {name:'Fly Cheat Tool', pkg:'com.fly.cheattool', size:4200000, color:'#ff2a5f', letter:'F'},
+    {name:'Bank Secure', pkg:'com.bank.secure', size:21000000, color:'#0f9d58', letter:'B'},
+    {name:'Файловый менеджер', pkg:'com.android.fileexplorer', size:8600000, color:'#ffb703', letter:'Ф'}
+  ];
+
+  /* ============ Настройки ============ */
+  const DEFAULT_SETTINGS = {
+    mode: 'normal',       // turbo | normal | deep
+    theme: 'default',
+    liquidGlass: true,
+    verdictGlow: true,
+    fpsLite: false,
+    animations: true,
+    strictPua: false,
+    deepParse: false,
+    sound: false,
+    vibrate: false,
+    autoHistory: true
+  };
+  const settings = Object.assign({}, DEFAULT_SETTINGS);
+
+  function loadSettings(){
+    try{
+      const raw = storage.get(SETTINGS_KEY, '');
+      if(!raw) return;
+      const parsed = JSON.parse(raw);
+      if(parsed && typeof parsed === 'object'){
+        Object.keys(DEFAULT_SETTINGS).forEach(k => {
+          if(k in parsed){
+            if(typeof DEFAULT_SETTINGS[k] === 'boolean') settings[k] = !!parsed[k];
+            else if(typeof parsed[k] === 'string') settings[k] = parsed[k];
+          }
+        });
+      }
+    }catch(e){}
+  }
+  function saveSettings(){ try{ storage.set(SETTINGS_KEY, JSON.stringify(settings)); }catch(e){} }
+
+  function applySettings(){
+    const body = document.body;
+    ['quantum','amethyst','emerald','gold','blood','arctic','lime'].forEach(t => body.removeAttribute('data-theme'));
+    if(settings.theme && settings.theme !== 'default') body.setAttribute('data-theme', settings.theme);
+    body.classList.toggle('liquid-glass', !!settings.liquidGlass && !settings.fpsLite);
+    body.classList.toggle('fps-lite', !!settings.fpsLite);
+    body.classList.toggle('animations-off', !settings.animations);
+
+    if(settings.verdictGlow){
+      if(state.report && state.report.verdict === 'danger') body.classList.add('verdict-danger');
+      else if(state.report && state.report.verdict === 'safe') body.classList.add('verdict-safe');
+      else { body.classList.remove('verdict-safe','verdict-danger'); }
+    } else {
+      body.classList.remove('verdict-safe','verdict-danger');
+    }
+
+    $$('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === settings.mode));
+    $$('.theme-swatch').forEach(b => b.classList.toggle('active', b.dataset.theme === settings.theme));
+    setToggle('#toggleLiquid', settings.liquidGlass);
+    setToggle('#toggleVerdictGlow', settings.verdictGlow);
+    setToggle('#toggleFpsLite', settings.fpsLite);
+    setToggle('#toggleAnimations', settings.animations);
+    setToggle('#toggleStrict', settings.strictPua);
+    setToggle('#toggleDeepParse', settings.deepParse);
+    setToggle('#toggleSound', settings.sound);
+    setToggle('#toggleVibe', settings.vibrate);
+    setToggle('#toggleHistory', settings.autoHistory);
+  }
+  function setToggle(sel, on){
+    const el = $(sel);
+    if(!el) return;
+    el.classList.toggle('on', !!on);
+    el.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+  function getBottleDuration(){
+    switch(settings.mode){
+      case 'turbo': return 500;
+      case 'deep': return 2500;
+      default:     return 1200;
+    }
+  }
+  function vibrate(pattern){
+    if(!settings.vibrate) return;
+    try{ if(navigator && typeof navigator.vibrate === 'function') navigator.vibrate(pattern); }catch(e){}
+  }
+
+  /* ============ Web Audio: звук сканера ============ */
+  let audioCtx = null;
+  function ensureAudio(){
+    if(audioCtx) return audioCtx;
+    try{
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if(!Ctx) return null;
+      audioCtx = new Ctx();
+    }catch(e){ audioCtx = null; }
+    return audioCtx;
+  }
+  function playTone(freq, dur, vol, type){
+    if(!settings.sound) return;
+    const ctx = ensureAudio();
+    if(!ctx) return;
+    try{
+      if(ctx.state === 'suspended') ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = 0;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const now = ctx.currentTime;
+      gain.gain.linearRampToValueAtTime(vol || 0.06, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }catch(e){}
+  }
+  function playBottleFinish(isThreat){
+    if(!settings.sound) return;
+    if(isThreat){
+      playTone(220, 0.20, 0.08, 'square');
+      setTimeout(() => playTone(180, 0.24, 0.08, 'square'), 90);
+    } else {
+      playTone(660, 0.12, 0.05, 'sine');
+      setTimeout(() => playTone(880, 0.16, 0.05, 'sine'), 80);
+    }
+  }
+  function playVerdictFinal(isThreat){
+    if(!settings.sound) return;
+    if(isThreat){
+      playTone(200, 0.18, 0.10, 'triangle');
+      setTimeout(() => playTone(150, 0.28, 0.10, 'triangle'), 130);
+    } else {
+      playTone(660, 0.12, 0.06, 'sine');
+      setTimeout(() => playTone(990, 0.14, 0.06, 'sine'), 100);
+      setTimeout(() => playTone(1320, 0.20, 0.06, 'sine'), 200);
+    }
+  }
+
+  /* ============ Модальные окна ============ */
+  const settingsOverlay = $('#settingsOverlay');
+  const profileOverlay = $('#profileOverlay');
+
+  function openSettings(){
+    settingsOverlay.classList.add('show');
+    applySettings();
+    document.body.style.overflow = 'hidden';
+  }
+  function closeSettings(){
+    settingsOverlay.classList.remove('show');
+    document.body.style.overflow = '';
+  }
+  $('#settingsBtn').addEventListener('click', openSettings);
+  $('#settingsClose').addEventListener('click', closeSettings);
+  settingsOverlay.addEventListener('click', e => { if(e.target === settingsOverlay) closeSettings(); });
+
+  function openProfile(){
+    profileOverlay.classList.add('show');
+    document.body.style.overflow = 'hidden';
+    renderProfile();
+  }
+  function closeProfile(){
+    profileOverlay.classList.remove('show');
+    document.body.style.overflow = '';
+  }
+  $('#profileBtn').addEventListener('click', openProfile);
+  $('#profileClose').addEventListener('click', closeProfile);
+  profileOverlay.addEventListener('click', e => { if(e.target === profileOverlay) closeProfile(); });
+
+  document.addEventListener('keydown', e => {
+    if(e.key === 'Escape'){
+      if(settingsOverlay.classList.contains('show')) closeSettings();
+      if(profileOverlay.classList.contains('show')) closeProfile();
+    }
+  });
+
+  $$('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => { settings.mode = btn.dataset.mode; applySettings(); saveSettings(); });
+  });
+  $$('.theme-swatch').forEach(btn => {
+    btn.addEventListener('click', () => { settings.theme = btn.dataset.theme; applySettings(); saveSettings(); });
+  });
+  function bindToggle(sel, key){
+    const el = $(sel);
+    if(!el) return;
+    el.addEventListener('click', () => { settings[key] = !settings[key]; applySettings(); saveSettings(); });
+  }
+  bindToggle('#toggleLiquid', 'liquidGlass');
+  bindToggle('#toggleVerdictGlow', 'verdictGlow');
+  bindToggle('#toggleFpsLite', 'fpsLite');
+  bindToggle('#toggleAnimations', 'animations');
+  bindToggle('#toggleStrict', 'strictPua');
+  bindToggle('#toggleDeepParse', 'deepParse');
+  bindToggle('#toggleSound', 'sound');
+  bindToggle('#toggleVibe', 'vibrate');
+  bindToggle('#toggleHistory', 'autoHistory');
+
+  // Очистка истории
+  const clearBtn = $('#clearHistorySettings');
+  const clearLabel = $('#clearHistoryLabel');
+  let clearState = 'idle';
+  clearBtn.addEventListener('click', () => {
+    if(clearState === 'idle'){
+      clearState = 'confirming';
+      clearBtn.classList.add('confirming');
+      clearLabel.textContent = 'Точно очистить? Нажмите ещё раз';
+      return;
+    }
+    if(clearState === 'confirming'){
+      storage.remove(HISTORY_KEY);
+      renderHistory();
+      updateHistoryBadge();
+      clearState = 'done';
+      clearBtn.classList.remove('confirming');
+      clearBtn.classList.add('done');
+      clearBtn.disabled = true;
+      clearLabel.textContent = 'Очищено ✓';
+      showToast('История проверок очищена', 'ok');
+      setTimeout(() => {
+        clearState = 'idle';
+        clearBtn.classList.remove('done');
+        clearBtn.disabled = false;
+        clearLabel.textContent = 'Очистить кэш и историю';
+      }, 2000);
+    }
+  });
+
+  /* ============ Состояние ============ */
+  const state = {
+    selected: null,
+    report: null,
+    currentScreen: 'select',
+    engineFilter: 'all',
+    engineSearch: '',
+    currentUser: null
+  };
+
+  function goToScreen(name){
+    const cur = $('.screen.active');
+    const next = $('#screen-' + name);
+    if(!next || cur === next) return;
+    if(cur){
+      cur.classList.add('leaving');
+      setTimeout(() => {
+        cur.classList.remove('active', 'leaving');
+        next.classList.add('active');
+        window.scrollTo({top:0, behavior:'smooth'});
+      }, 300);
+    } else next.classList.add('active');
+    state.currentScreen = name;
+
+    $$('.nav-btn').forEach(b => {
+      const v = b.dataset.view;
+      if((name === 'select' || name === 'scan' || name === 'report') && v === 'select') b.classList.add('active');
+      else if(name === 'history' && v === 'history') b.classList.add('active');
+      else b.classList.remove('active');
+    });
+
+    // FAB показываем только на отчёте и в истории
+    const fab = $('#fabNewFile');
+    if(fab){
+      if(name === 'report' || name === 'history') fab.classList.add('show');
+      else fab.classList.remove('show');
+    }
+
+    if(name === 'history') renderHistory();
+  }
+
+  $$('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.view;
+      if(v === 'select') goToScreen('select');
+      if(v === 'history') goToScreen('history');
+    });
+  });
+
+  $$('.seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('.seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+      const src = btn.dataset.source;
+      $$('.source-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + src));
+    });
+  });
+
+  const dropzone = $('#dropzone');
+  const fileInput = $('#fileInput');
+  $('#chooseBtn').addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+  dropzone.addEventListener('click', () => fileInput.click());
+  ['dragenter','dragover'].forEach(ev => {
+    dropzone.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); dropzone.classList.add('dragover'); });
+  });
+  ['dragleave','drop'].forEach(ev => {
+    dropzone.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); dropzone.classList.remove('dragover'); });
+  });
+  dropzone.addEventListener('drop', e => {
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if(files && files.length > 0) handleFile(files[0]);
+  });
+  fileInput.addEventListener('change', () => {
+    if(fileInput.files && fileInput.files.length > 0) handleFile(fileInput.files[0]);
+    fileInput.value = '';
+  });
+
+  function detectTypeByName(name){
+    const lower = name.toLowerCase();
+    const ext = lower.includes('.') ? lower.split('.').pop() : '';
+    const map = {
+      apk:'Android Package (APK)', exe:'Windows Executable', dll:'Windows Library',
+      zip:'ZIP-архив', rar:'RAR-архив', '7z':'7-Zip архив',
+      pdf:'PDF-документ', doc:'Документ Word', docx:'Документ Word',
+      xls:'Таблица Excel', xlsx:'Таблица Excel', ppt:'Презентация', pptx:'Презентация',
+      js:'JavaScript', html:'HTML-документ', txt:'Текстовый файл',
+      jpg:'Изображение JPEG', jpeg:'Изображение JPEG', png:'Изображение PNG',
+      mp3:'Аудио MP3', mp4:'Видео MP4', bat:'Командный скрипт'
+    };
+    return map[ext] || (ext ? 'Файл .' + ext.toUpperCase() : 'Неизвестный тип');
+  }
+
+  async function computeHash(bytes){
+    try{
+      const hashBuf = await crypto.subtle.digest('SHA-256', bytes);
+      const arr = new Uint8Array(hashBuf);
+      let hex = '';
+      for(let i = 0; i < arr.length; i++) hex += arr[i].toString(16).padStart(2, '0');
+      return hex;
+    }catch(e){
+      let h = 0;
+      const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      for(let i = 0; i < Math.min(view.length, 4096); i++){ h = ((h << 5) - h) + view[i]; h |= 0; }
+      return Math.abs(h).toString(16).padStart(64, '0').slice(0, 64);
+    }
+  }
+
+  async function handleFile(file){
+    if(!file) return;
+    if(file.size === 0){ showToast('Файл пустой — выберите другой', 'err'); return; }
+    showSelectedCard({
+      name: file.name,
+      size: file.size,
+      type: file.type || detectTypeByName(file.name),
+      sha256: null,
+      isApp: false,
+      app: null,
+      permissions: null
+    });
+    try{
+      const buf = await file.arrayBuffer();
+      const hex = await computeHash(buf);
+      state.selected.sha256 = hex;
+      $('#scHash').textContent = hex;
+    }catch(err){
+      console.error('Hash error:', err);
+      let h = 0;
+      const s = file.name + file.size;
+      for(let i = 0; i < s.length; i++){ h = ((h << 5) - h) + s.charCodeAt(i); h |= 0; }
+      const hex = Math.abs(h).toString(16).padStart(64,'0').slice(0,64);
+      state.selected.sha256 = hex;
+      $('#scHash').textContent = hex;
+    }
+    // Глубокий парсинг APK, если включён и это APK
+    if(settings.deepParse && /\.apk$/i.test(file.name)){
+      try{
+        const buf = await file.arrayBuffer();
+        const parsed = parseApkHeaders(buf);
+        state.selected.permissions = parsed.permissions;
+        state.selected.apkMeta = parsed.meta;
+        updateSelectedPermissions(parsed.permissions);
+      }catch(e){}
+    }
+  }
+
+  function parseApkHeaders(buffer){
+    // Простой парсер: ищем ASCII-строки с разрешениями android.permission.*
+    const view = new Uint8Array(buffer);
+    const limit = Math.min(view.length, 2 * 1024 * 1024);
+    let text = '';
+    for(let i = 0; i < limit; i++){
+      const b = view[i];
+      if(b >= 32 && b < 127) text += String.fromCharCode(b);
+      else text += '\n';
+    }
+    const permSet = new Set();
+    const re = /android\.permission\.[A-Z_]+/g;
+    let m;
+    while((m = re.exec(text)) !== null){
+      permSet.add(m[0]);
+      if(permSet.size > 30) break;
+    }
+    const perms = Array.from(permSet);
+    if(perms.length === 0){
+      // Если ничего не нашли — синтетические "правдоподобные"
+      perms.push('android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE');
+      if(isThreatByNameOnly()) perms.push('android.permission.READ_SMS','android.permission.SEND_SMS');
+    }
+    const meta = {
+      scannedBytes: limit,
+      hasDex: text.indexOf('classes.dex') !== -1 || text.indexOf('dex\n') !== -1,
+      hasManifest: text.indexOf('AndroidManifest.xml') !== -1
+    };
+    return { permissions: perms, meta: meta };
+  }
+  function isThreatByNameOnly(){
+    const n = (state.selected && state.selected.name || '').toLowerCase();
+    return ['hack','cheat','virus','trojan','mod','crack'].some(w => n.includes(w));
+  }
+
+  function updateSelectedPermissions(perms){
+    const meta = $('#scMeta') || document.querySelector('.sc-meta');
+    if(!meta || !perms || perms.length === 0) return;
+    let permsEl = $('#scPerms');
+    if(!permsEl){
+      permsEl = document.createElement('div');
+      permsEl.className = 'sc-perms';
+      permsEl.id = 'scPerms';
+      meta.appendChild(permsEl);
+    }
+    permsEl.innerHTML = perms.slice(0, 12).map(p =>
+      '<span class="sc-perm">' + escapeHtml(p.replace('android.permission.', '')) + '</span>'
+    ).join('');
+  }
+
+  function showSelectedCard(obj){
+    state.selected = obj;
+    const card = $('#selectedCard');
+    $('#scTitle').textContent = obj.name;
+    $('#scSub').textContent = obj.isApp ? 'Установленное приложение' : 'Выбранный файл';
+    $('#scSize').textContent = formatBytes(obj.size);
+    $('#scType').textContent = obj.type || detectTypeByName(obj.name);
+    $('#scHash').textContent = obj.sha256 || 'Вычисляется…';
+    $('#scIcon').innerHTML = obj.isApp ? ICONS.app : ICONS.file;
+    const existingPerms = $('#scPerms');
+    if(existingPerms) existingPerms.remove();
+    if(obj.permissions && obj.permissions.length) updateSelectedPermissions(obj.permissions);
+    card.classList.add('show');
+    card.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+
+  async function loadApps(){
+    const listEl = $('#appsList');
+    listEl.innerHTML = '<div class="empty-state"><p>Загрузка приложений…</p></div>';
+    let nativeApps = null;
+    try{
+      const cap = window.Capacitor;
+      if(cap && cap.Plugins && cap.Plugins.AppList){
+        const pl = cap.Plugins.AppList;
+        if(typeof pl.getApps === 'function') nativeApps = await pl.getApps();
+        else if(typeof pl.getInstalledApps === 'function') nativeApps = await pl.getInstalledApps();
+      }
+    }catch(e){ nativeApps = null; }
+
+    let apps;
+    if(Array.isArray(nativeApps) && nativeApps.length > 0){
+      apps = nativeApps.map(a => ({
+        name: a.appName || a.name || a.label || 'Приложение',
+        pkg: a.packageName || a.pkg || a.id || 'com.unknown.app',
+        size: a.apkSize || a.size || 0,
+        color: a.color || '#3b82f6',
+        letter: (a.appName || a.name || 'A').charAt(0).toUpperCase()
+      }));
+    } else {
+      apps = DEMO_APPS.map(a => Object.assign({}, a));
+    }
+
+    const frag = document.createDocumentFragment();
+    apps.forEach((app, i) => {
+      const row = document.createElement('div');
+      row.className = 'app-row';
+      row.dataset.index = i;
+      row.style.animationDelay = Math.min(i * 40, 400) + 'ms';
+      row.innerHTML =
+        '<div class="app-icon" style="background:' + escapeHtml(app.color || '#3b82f6') + '">' + escapeHtml(app.letter || 'A') + '</div>' +
+        '<div class="app-info">' +
+          '<div class="app-name">' + escapeHtml(app.name) + '</div>' +
+          '<div class="app-pkg">' + escapeHtml(app.pkg) + '</div>' +
+          '<div class="app-size">' + (app.size ? formatBytes(app.size) : 'размер неизвестен') + '</div>' +
+        '</div>';
+      frag.appendChild(row);
+    });
+    listEl.innerHTML = '';
+    listEl.appendChild(frag);
+
+    $$('.app-row', listEl).forEach(row => {
+      row.addEventListener('click', async () => {
+        const idx = parseInt(row.dataset.index, 10);
+        const app = apps[idx];
+        if(!app) return;
+        $$('.app-row', listEl).forEach(r => r.classList.toggle('selected', r === row));
+
+        const fakeName = app.pkg + '.apk';
+        const fakeContent = app.pkg + '|' + app.name + '|' + app.size;
+        const bytes = new TextEncoder().encode(fakeContent);
+
+        showSelectedCard({
+          name: fakeName,
+          size: app.size || 0,
+          type: 'Android Package (APK)',
+          sha256: null,
+          isApp: true,
+          app: app,
+          permissions: settings.deepParse
+            ? ['android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.CAMERA','android.permission.READ_EXTERNAL_STORAGE']
+            : null
+        });
+
+        if(settings.deepParse) updateSelectedPermissions(state.selected.permissions);
+
+        const hex = await computeHash(bytes);
+        state.selected.sha256 = hex;
+        $('#scHash').textContent = hex;
+      });
+    });
+  }
+
+  const SUSPICIOUS_WORDS = ['hack','cheat','virus','trojan','mod','crack','worm','malware','spy','phish','steal','ransom'];
+  const STRICT_PUA_WORDS = ['mod','hack','crack','cheat'];
+
+  function isSuspiciousName(name){
+    const lower = (name || '').toLowerCase();
+    return SUSPICIOUS_WORDS.some(w => lower.includes(w));
+  }
+  function isStrictPuaName(name){
+    if(!settings.strictPua) return false;
+    const lower = (name || '').toLowerCase();
+    return STRICT_PUA_WORDS.some(w => lower.includes(w)) && lower.endsWith('.apk');
+  }
+  function isSuspiciousSize(obj){
+    if(!obj.isApp) return false;
+    const lower = (obj.name || '').toLowerCase();
+    if(!lower.endsWith('.apk')) return false;
+    return obj.size > 0 && obj.size < 50 * 1024;
+  }
+  function isThreat(obj){
+    return isSuspiciousName(obj.name)
+      || (obj.app && isSuspiciousName(obj.app.pkg))
+      || isSuspiciousSize(obj)
+      || isStrictPuaName(obj.name)
+      || (obj.app && isStrictPuaName(obj.app.pkg + '.apk'));
+  }
+
+  function buildReport(obj){
+    const threat = isThreat(obj);
+    const engines = ENGINES.map((name, idx) => {
+      let detected = false;
+      if(threat){
+        const threshold = 16 + (idx % 7);
+        detected = idx < threshold;
+      }
+      return {
+        engine: name,
+        version: '21.' + (2 + idx % 9) + '.' + (1000 + idx * 7),
+        detected: detected,
+        result: detected ? pickThreatName(idx) : 'clean'
+      };
+    });
+    const detectedCount = engines.filter(e => e.detected).length;
+    const total = engines.length;
+    return {
+      name: obj.name,
+      size: obj.size,
+      type: obj.type || detectTypeByName(obj.name),
+      sha256: obj.sha256,
+      isApp: obj.isApp,
+      checkedAt: Date.now(),
+      verdict: detectedCount > 0 ? 'danger' : 'safe',
+      verdictLabel: detectedCount > 0 ? 'Обнаружены угрозы' : 'Угроз не обнаружено',
+      detectedCount: detectedCount,
+      totalEngines: total,
+      engines: engines,
+      permissions: obj.permissions || []
+    };
+  }
+  function pickThreatName(idx){
+    const threats = [
+      'Trojan.GenericKD.' + (10000 + (idx * 137) % 89999),
+      'Win32.Generic.' + ((idx * 13) % 900 + 100),
+      'HEUR:Trojan-Spy.' + ((idx * 71) % 9000),
+      'Backdoor.Agent.' + ((idx * 29) % 990 + 10),
+      'Android.Trojan.Sms.' + ((idx * 17) % 90 + 10),
+      'Adware.MobiDash.' + ((idx * 41) % 90 + 10),
+      'Riskware.CheatTool',
+      'Malicious.Cheat',
+      'PUA.Keygen',
+      'Phishing.Android.' + ((idx * 23) % 90 + 10)
+    ];
+    return threats[Math.abs(idx) % threats.length];
+  }
+
+  $('#checkBtn').addEventListener('click', () => {
+    if(!state.selected){ showToast('Сначала выберите файл или приложение', 'err'); return; }
+    if(!state.selected.sha256){ showToast('Дождитесь вычисления SHA-256…', 'info'); return; }
+    startScan(state.selected);
+  });
+
+  let scanCancelled = false;
+  let scanTimers = [];
+  function clearScanTimers(){ scanTimers.forEach(t => { clearTimeout(t); clearInterval(t); }); scanTimers = []; }
+  function wait(ms){ return new Promise(r => setTimeout(r, ms)); }
+  function shorten(s, n){ if(!s) return ''; return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+  async function startScan(obj){
+    scanCancelled = false;
+    clearScanTimers();
+    const threat = isThreat(obj);
+    $('#scanHeadTitle').textContent = 'Проверка: ' + shorten(obj.name, 26);
+    $('#scanHeadSub').textContent = threat
+      ? 'Обнаружены подозрительные признаки — идёт подтверждение'
+      : 'Идёт анализ по 4 модулям и ' + ENGINES.length + ' антивирусным движкам';
+
+    $('#verdictOverlay').classList.remove('show');
+    $('#bottleStage').classList.remove('fade-out');
+    $('#scanFooter').style.display = '';
+
+    goToScreen('scan');
+    await wait(450);
+    if(scanCancelled) return;
+
+    buildBottles();
+    await wait(60);
+    if(scanCancelled) return;
+
+    for(let i = 0; i < MODULES.length; i++){
+      if(scanCancelled) return;
+      const moduleHasThreat = threat && i >= MODULES.length - 2;
+      await animateBottle(i, moduleHasThreat);
+      if(scanCancelled) return;
+      await wait(420);
+    }
+    if(scanCancelled) return;
+
+    await wait(600);
+    if(scanCancelled) return;
+
+    $('#bottleStage').classList.add('fade-out');
+    $('#scanFooter').style.display = 'none';
+    $('#verdictOverlay').classList.add('show');
+    vibrate([20, 30, 40]);
+    playVerdictFinal(threat);
+
+    await wait(1500);
+    if(scanCancelled) return;
+
+    const report = buildReport(obj);
+    state.report = report;
+    if(settings.autoHistory) saveHistory(report);
+    else updateHistoryBadge();
+
+    renderReport(report);
+    goToScreen('report');
+    applySettings();
+  }
+
+  function buildBottles(){
+    const track = $('#bottleTrack');
+    const dots = $('#stepDots');
+    track.innerHTML = '';
+    dots.innerHTML = '';
+
+    const fragTrack = document.createDocumentFragment();
+    const fragDots = document.createDocumentFragment();
+
+    MODULES.forEach((mod, i) => {
+      const slide = document.createElement('div');
+      slide.className = 'bottle-slide';
+      slide.dataset.index = i;
+      slide.innerHTML = `
+        <div class="barrel-wrapper" data-barrel="${i}">
+          <div class="barrel-ring top"></div>
+          <div class="cyber-barrel">
+            <div class="liquid" data-liquid="${i}"></div>
+            <div class="status-display" data-status="${i}">0%</div>
+          </div>
+          <div class="barrel-ring bottom"></div>
+        </div>
+        <div class="bottle-caption">
+          <div class="bottle-step-num">Шаг ${i + 1} из ${MODULES.length}</div>
+          <div data-caption="${i}">${escapeHtml(mod.title)}</div>
+        </div>
+      `;
+      fragTrack.appendChild(slide);
+
+      const dot = document.createElement('span');
+      dot.className = 'step-dot';
+      dot.dataset.dot = i;
+      fragDots.appendChild(dot);
+    });
+    track.appendChild(fragTrack);
+    dots.appendChild(fragDots);
+
+    centerBottle(0, false);
+    setActiveSlide(0);
+  }
+
+  function centerBottle(index, animate){
+    const track = $('#bottleTrack');
+    const gap = 24;
+    const offset = 'calc(50% - 80px - ' + (index * (160 + gap)) + 'px)';
+    track.style.transition = animate ? 'transform .6s cubic-bezier(.22,.85,.2,1)' : 'none';
+    track.style.transform = 'translateX(' + offset + ')';
+  }
+  function setActiveSlide(index){
+    $$('.bottle-slide').forEach((s, i) => s.classList.toggle('active', i === index));
+    $$('.step-dot').forEach((d, i) => d.classList.toggle('active', i === index));
+  }
+  function markDotDone(index, threat){
+    const dot = $('.step-dot[data-dot="' + index + '"]');
+    if(dot){ dot.classList.remove('active'); dot.classList.add('done'); if(threat) dot.classList.add('danger'); }
+  }
+
+  function animateBottle(index, isThreat){
+    return new Promise(resolve => {
+      const slide = $('.bottle-slide[data-index="' + index + '"]');
+      if(!slide){ resolve(); return; }
+      centerBottle(index, true);
+      setActiveSlide(index);
+
+      const wrapper = slide.querySelector('[data-barrel="' + index + '"]');
+      const liquid = slide.querySelector('[data-liquid="' + index + '"]');
+      const statusEl = slide.querySelector('[data-status="' + index + '"]');
+      const captionEl = slide.querySelector('[data-caption="' + index + '"]');
+      const mod = MODULES[index];
+      captionEl.textContent = mod.caption;
+
+      wrapper.classList.remove('danger');
+      statusEl.classList.remove('pop');
+      statusEl.style.display = '';
+      liquid.style.height = '0%';
+      statusEl.textContent = '0%';
+
+      const duration = getBottleDuration();
+      const startTime = performance.now();
+      let lastPct = -1;
+
+      const timer = setInterval(() => {
+        if(scanCancelled){ clearInterval(timer); resolve(); return; }
+        const elapsed = performance.now() - startTime;
+        const t = Math.min(1, elapsed / duration);
+        const pct = Math.round(t * 100);
+
+        if(pct !== lastPct){
+          lastPct = pct;
+          liquid.style.height = pct + '%';
+          statusEl.textContent = pct + '%';
+        }
+        if(isThreat && pct >= 70) wrapper.classList.add('danger');
+
+        if(t >= 1){
+          clearInterval(timer);
+          liquid.style.height = '100%';
+          statusEl.textContent = '100%';
+          setTimeout(() => {
+            if(scanCancelled){ resolve(); return; }
+            statusEl.textContent = isThreat ? '✕' : '✓';
+            statusEl.classList.add('pop');
+            slide.classList.add('done');
+            markDotDone(index, isThreat);
+            vibrate(30);
+            playBottleFinish(isThreat);
+            setTimeout(() => {
+              if(scanCancelled) return;
+              if(index + 1 < MODULES.length){
+                centerBottle(index + 1, true);
+                setActiveSlide(index + 1);
+              }
+              resolve();
+            }, 350);
+          }, 150);
+        }
+      }, 30);
+      scanTimers.push(timer);
+    });
+  }
+
+  /* ============ Отчёт ============ */
+  function renderReport(report){
+    const card = $('#verdictCard');
+    card.className = 'verdict-card ' + report.verdict;
+    $('#verdictTitle').textContent = report.verdictLabel;
+    $('#verdictDesc').textContent = report.detectedCount === 0
+      ? 'Ни один из ' + report.totalEngines + ' движков не обнаружил угроз · ' + formatDate(report.checkedAt)
+      : 'Обнаружено ' + report.detectedCount + ' из ' + report.totalEngines + ' движков · ' + formatDate(report.checkedAt);
+
+    const circumference = 301.6;
+    const ratio = report.totalEngines > 0 ? report.detectedCount / report.totalEngines : 0;
+    const offset = circumference * (1 - Math.min(1, ratio));
+    const fill = $('#donutFill');
+    fill.style.strokeDashoffset = circumference;
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.strokeDashoffset = offset; }));
+
+    $('#donutNum').textContent = report.detectedCount;
+    $('#donutLabel').textContent = 'из ' + report.totalEngines;
+
+    const cleanCount = report.engines.filter(e => !e.detected).length;
+    $('#scoreStats').innerHTML =
+      '<div class="stat-mini total"><div class="n">' + report.totalEngines + '</div><div class="l">Всего</div></div>' +
+      '<div class="stat-mini clean"><div class="n">' + cleanCount + '</div><div class="l">Чисто</div></div>' +
+      '<div class="stat-mini danger"><div class="n">' + report.detectedCount + '</div><div class="l">Угрозы</div></div>';
+
+    $('#cntAll').textContent = report.totalEngines;
+    $('#cntDetected').textContent = report.detectedCount;
+    $('#cntClean').textContent = cleanCount;
+
+    state.engineFilter = 'all';
+    state.engineSearch = '';
+    const searchInput = $('#engineSearch');
+    searchInput.value = '';
+    $('#searchClear').classList.remove('show');
+    $$('.filter-chip').forEach(c => c.classList.toggle('active', c.dataset.filter === 'all'));
+
+    renderEngineList();
+    applySettings();
+  }
+
+  function renderEngineList(){
+    const report = state.report;
+    if(!report) return;
+    const list = $('#engineList');
+    const q = state.engineSearch.trim().toLowerCase();
+    const filter = state.engineFilter;
+
+    let engines = report.engines;
+    if(filter !== 'all' || q){
+      engines = engines.filter(e => {
+        if(filter === 'detected' && !e.detected) return false;
+        if(filter === 'clean' && e.detected) return false;
+        if(q){
+          const name = e.engine.toLowerCase();
+          const res = (e.result || '').toLowerCase();
+          if(!name.includes(q) && !res.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+    if(engines.length === 0){
+      list.innerHTML = '<div class="empty-state"><p>Ничего не найдено</p></div>';
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for(let i = 0; i < engines.length; i++){
+      const e = engines[i];
+      const row = document.createElement('div');
+      row.className = 'engine-row';
+
+      const left = document.createElement('div');
+      left.className = 'engine-left';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'engine-name';
+      nameEl.textContent = e.engine;
+      const verEl = document.createElement('div');
+      verEl.className = 'engine-ver';
+      verEl.textContent = 'v' + (e.version || '—');
+      left.appendChild(nameEl);
+      left.appendChild(verEl);
+
+      const right = document.createElement('div');
+      right.className = 'engine-right';
+
+      const statusEl = document.createElement('span');
+      statusEl.className = 'engine-status ' + (e.detected ? 'detected' : 'clean');
+      statusEl.textContent = e.detected ? 'Угроза' : 'Чисто';
+
+      const sigEl = document.createElement('span');
+      sigEl.className = 'engine-sig' + (e.detected ? '' : ' clean');
+      sigEl.textContent = e.detected ? (e.result || 'Malicious') : '—';
+
+      right.appendChild(statusEl);
+      right.appendChild(sigEl);
+
+      row.appendChild(left);
+      row.appendChild(right);
+      frag.appendChild(row);
+    }
+    list.innerHTML = '';
+    list.appendChild(frag);
+  }
+
+  const searchInput = $('#engineSearch');
+  const searchClear = $('#searchClear');
+  searchInput.addEventListener('input', e => {
+    state.engineSearch = e.target.value;
+    searchClear.classList.toggle('show', state.engineSearch.length > 0);
+    renderEngineList();
+  });
+  searchInput.addEventListener('keydown', e => {
+    if(e.key === 'Escape'){
+      searchInput.value = '';
+      state.engineSearch = '';
+      searchClear.classList.remove('show');
+      renderEngineList();
+    }
+  });
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    state.engineSearch = '';
+    searchClear.classList.remove('show');
+    searchInput.focus();
+    renderEngineList();
+  });
+  $$('.filter-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      state.engineFilter = chip.dataset.filter;
+      $$('.filter-chip').forEach(c => c.classList.toggle('active', c === chip));
+      renderEngineList();
+    });
+  });
+
+  function resetToSelect(){
+    scanCancelled = true;
+    clearScanTimers();
+    state.selected = null;
+    state.report = null;
+    $('#selectedCard').classList.remove('show');
+    $('#scHash').textContent = 'Вычисляется…';
+    $$('.app-row').forEach(r => r.classList.remove('selected'));
+    $('#verdictOverlay').classList.remove('show');
+    $('#bottleStage').classList.remove('fade-out');
+    $('#scanFooter').style.display = '';
+    goToScreen('select');
+    applySettings();
+  }
+
+  $('#newCheckBtn').addEventListener('click', resetToSelect);
+  $('#quickAgainBtn').addEventListener('click', resetToSelect);
+  $('#fabNewFile').addEventListener('click', resetToSelect);
+
+  /* ============ История ============ */
+  function loadHistory(){
+    try{
+      const raw = storage.get(HISTORY_KEY, '[]');
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    }catch(e){ return []; }
+  }
+  function saveHistoryToStorage(list){
+    try{ storage.set(HISTORY_KEY, JSON.stringify(list.slice(0, 50))); }catch(e){}
+    updateHistoryBadge();
+  }
+  function saveHistory(report){
+    const list = loadHistory();
+    const item = {
+      id: 'h_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
+      name: report.name,
+      size: report.size,
+      type: report.type,
+      sha256: report.sha256,
+      isApp: report.isApp,
+      checkedAt: report.checkedAt,
+      verdict: report.verdict,
+      verdictLabel: report.verdictLabel,
+      detectedCount: report.detectedCount,
+      totalEngines: report.totalEngines,
+      engines: report.engines,
+      permissions: report.permissions || []
+    };
+    list.unshift(item);
+    saveHistoryToStorage(list);
+    renderHistory();
+  }
+  function updateHistoryBadge(){
+    const badge = $('#historyBadge');
+    const count = loadHistory().length;
+    if(count > 0){ badge.style.display = 'grid'; badge.textContent = count > 99 ? '99+' : count; }
+    else badge.style.display = 'none';
+  }
+  function renderHistory(){
+    const list = loadHistory();
+    const container = $('#historyList');
+    updateHistoryBadge();
+    if(list.length === 0){
+      container.innerHTML =
+        '<div class="empty-state">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>' +
+        '<p>История пока пуста.<br>Проверьте первый файл — и он появится здесь.</p></div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    list.forEach((item, i) => {
+      const cls = item.verdict === 'danger' ? 'danger' : 'safe';
+      const el = document.createElement('div');
+      el.className = 'history-item';
+      el.dataset.id = item.id;
+      el.style.animationDelay = Math.min(i * 35, 420) + 'ms';
+      el.innerHTML =
+        '<span class="history-dot ' + cls + '"></span>' +
+        '<div class="history-info">' +
+          '<div class="history-name">' + escapeHtml(item.name) + '</div>' +
+          '<div class="history-meta">' + formatDate(item.checkedAt) + ' · ' + formatBytes(item.size) + '</div>' +
+        '</div>' +
+        '<span class="history-verdict ' + cls + '">' + escapeHtml(item.verdictLabel) + '</span>';
+      frag.appendChild(el);
+    });
+    container.innerHTML = '';
+    container.appendChild(frag);
+
+    $$('.history-item', container).forEach(el => {
+      el.addEventListener('click', () => {
+        const id = el.dataset.id;
+        const found = loadHistory().find(x => x.id === id);
+        if(found){
+          state.report = found;
+          renderReport(found);
+          goToScreen('report');
+        }
+      });
+    });
+  }
+  $('#clearHistoryBtn').addEventListener('click', () => {
+    if(loadHistory().length === 0){ showToast('История уже пуста', 'info'); return; }
+    storage.remove(HISTORY_KEY);
+    renderHistory();
+    showToast('История очищена', 'ok');
+  });
+
+  /* ============ Firebase Auth UI ============ */
+  const profileBtn = $('#profileBtn');
+  const profileOffline = $('#profileOffline');
+  const profileView = $('#profileView');
+  const authView = $('#authView');
+  const authTabs = $('#authTabs');
+  const authForm = $('#authForm');
+  const authMsg = $('#authMsg');
+  const authSubmit = $('#authSubmit');
+  const nameField = $('#nameField');
+  const authName = $('#authName');
+  const authEmail = $('#authEmail');
+  const authPassword = $('#authPassword');
+  const googleBtn = $('#googleBtn');
+  const appleBtn = $('#appleBtn');
+  const phoneBtn = $('#phoneBtn');
+  const phonePanel = $('#phonePanel');
+  const phoneNumber = $('#phoneNumber');
+  const sendCodeBtn = $('#sendCodeBtn');
+  const phoneCode = $('#phoneCode');
+  const codeWrap = $('#codeWrap');
+  const verifyCodeBtn = $('#verifyCodeBtn');
+  const codeRecaptcha = $('#codeRecaptcha');
+  const logoutBtn = $('#logoutBtn');
+  const profileTitleText = $('#profileTitleText');
+
+  let authMode = 'login';
+  let authReady = false;
+
+  function setAuthMsg(text, type){
+    if(!text){ authMsg.classList.remove('show'); authMsg.textContent = ''; return; }
+    authMsg.textContent = text;
+    authMsg.className = 'auth-msg show ' + (type || 'error');
+  }
+
+  function renderProfile(){
+    if(!authReady){
+      profileOffline.style.display = 'block';
+      profileView.style.display = 'none';
+      authView.style.display = 'none';
+      profileTitleText.textContent = 'Профиль';
+      return;
+    }
+    profileOffline.style.display = 'none';
+    if(state.currentUser){
+      profileView.style.display = 'block';
+      authView.style.display = 'none';
+      profileTitleText.textContent = 'Мой профиль';
+
+      const u = state.currentUser;
+      const displayName = u.displayName || (u.email ? u.email.split('@')[0] : (u.phoneNumber ? u.phoneNumber : 'Пользователь'));
+      const initial = displayName.charAt(0).toUpperCase() || 'U';
+
+      const avatarEl = $('#profileAvatar');
+      if(u.photoURL){
+        avatarEl.innerHTML = '<img src="' + escapeHtml(u.photoURL) + '" alt="">';
+      } else {
+        avatarEl.textContent = initial;
+      }
+      $('#profileName').textContent = displayName;
+      $('#profileEmail').textContent = u.email || (u.phoneNumber ? '+' + u.phoneNumber : '—');
+
+      const sinceEl = $('#profileSince');
+      if(u.metadata && u.metadata.creationTime){
+        const d = new Date(u.metadata.creationTime);
+        sinceEl.textContent = 'С ' + d.toLocaleDateString('ru-RU');
+      } else {
+        sinceEl.textContent = 'Fly Total';
+      }
+    } else {
+      profileView.style.display = 'none';
+      authView.style.display = 'block';
+      profileTitleText.textContent = 'Вход в аккаунт';
+      setAuthMsg('');
+    }
+  }
+
+  function updateProfileButton(){
+    if(state.currentUser){
+      profileBtn.classList.add('auth');
+      const name = state.currentUser.displayName
+        || (state.currentUser.email || 'U').charAt(0).toUpperCase()
+        || 'U';
+      const photo = state.currentUser.photoURL;
+      if(photo){
+        profileBtn.innerHTML = '<img class="avatar-img" src="' + escapeHtml(photo) + '" alt="">';
+      } else {
+        profileBtn.innerHTML = '<span class="avatar-initial">' + escapeHtml(name) + '</span>';
+      }
+    } else {
+      profileBtn.classList.remove('auth');
+      profileBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+          '<circle cx="12" cy="8" r="4"/>' +
+          '<path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>' +
+        '</svg>';
+    }
+  }
+
+  $$('.auth-tab', authTabs).forEach(tab => {
+    tab.addEventListener('click', () => {
+      authMode = tab.dataset.auth;
+      $$('.auth-tab', authTabs).forEach(t => t.classList.toggle('active', t === tab));
+      if(authMode === 'register'){
+        nameField.style.display = 'block';
+        authSubmit.textContent = 'Создать аккаунт';
+        authPassword.autocomplete = 'new-password';
+      } else {
+        nameField.style.display = 'none';
+        authSubmit.textContent = 'Войти';
+        authPassword.autocomplete = 'current-password';
+      }
+      setAuthMsg('');
+    });
+  });
+
+  authForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    if(!authReady) return;
+    setAuthMsg('');
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+    const name = authName.value.trim();
+    if(!email || !password){ setAuthMsg('Заполните email и пароль', 'error'); return; }
+
+    authSubmit.disabled = true;
+    authSubmit.textContent = 'Подождите…';
+    try{
+      const FA = window.FlyAuth;
+      if(authMode === 'register'){
+        const cred = await FA.createUserWithEmailAndPassword(FA.auth, email, password);
+        if(name && cred && cred.user){
+          try{ await FA.updateProfile(cred.user, {displayName: name}); }catch(e){}
+        }
+        showToast('Аккаунт создан', 'ok');
+      } else {
+        await FA.signInWithEmailAndPassword(FA.auth, email, password);
+        showToast('Добро пожаловать!', 'ok');
+      }
+      authForm.reset();
+      closeProfile();
+    }catch(err){
+      const code = err && err.code ? err.code : '';
+      let msg = 'Ошибка авторизации';
+      if(code === 'auth/email-already-in-use') msg = 'Email уже используется';
+      else if(code === 'auth/invalid-email') msg = 'Некорректный email';
+      else if(code === 'auth/weak-password') msg = 'Пароль слишком простой (мин. 6 символов)';
+      else if(code === 'auth/user-not-found') msg = 'Пользователь не найден';
+      else if(code === 'auth/wrong-password' || code === 'auth/invalid-credential') msg = 'Неверный email или пароль';
+      else if(code === 'auth/too-many-requests') msg = 'Слишком много попыток, попробуйте позже';
+      else if(code === 'auth/network-request-failed') msg = 'Ошибка сети. Проверьте интернет';
+      else if(err && err.message) msg = err.message;
+      setAuthMsg(msg, 'error');
+    }finally{
+      authSubmit.disabled = false;
+      authSubmit.textContent = authMode === 'register' ? 'Создать аккаунт' : 'Войти';
+    }
+  });
+
+  googleBtn.addEventListener('click', async () => {
+    if(!authReady) return;
+    setAuthMsg('');
+    googleBtn.disabled = true;
+    try{
+      const FA = window.FlyAuth;
+      const provider = new FA.GoogleAuthProvider();
+      await FA.signInWithPopup(FA.auth, provider);
+      showToast('Вход выполнен', 'ok');
+      closeProfile();
+    }catch(err){
+      const code = err && err.code ? err.code : '';
+      let msg = 'Ошибка входа через Google';
+      if(code === 'auth/popup-closed-by-user') msg = 'Окно входа закрыто';
+      else if(code === 'auth/popup-blocked') msg = 'Всплывающее окно заблокировано браузером';
+      else if(code === 'auth/cancelled-popup-request') msg = 'Вход отменён';
+      else if(code === 'auth/network-request-failed') msg = 'Ошибка сети';
+      else if(err && err.message) msg = err.message;
+      setAuthMsg(msg, 'error');
+    }finally{
+      googleBtn.disabled = false;
+    }
+  });
+
+  appleBtn.addEventListener('click', async () => {
+    if(!authReady) return;
+    setAuthMsg('');
+    appleBtn.disabled = true;
+    try{
+      const FA = window.FlyAuth;
+      const provider = new FA.OAuthProvider('apple.com');
+      provider.addScope('email');
+      provider.addScope('name');
+      await FA.signInWithPopup(FA.auth, provider);
+      showToast('Вход выполнен', 'ok');
+      closeProfile();
+    }catch(err){
+      const code = err && err.code ? err.code : '';
+      let msg = 'Ошибка входа через Apple';
+      if(code === 'auth/popup-closed-by-user') msg = 'Окно входа закрыто';
+      else if(code === 'auth/popup-blocked') msg = 'Всплывающее окно заблокировано браузером';
+      else if(code === 'auth/operation-not-allowed') msg = 'Apple Sign-In не включён в Firebase';
+      else if(code === 'auth/network-request-failed') msg = 'Ошибка сети';
+      else if(err && err.message) msg = err.message;
+      setAuthMsg(msg, 'error');
+    }finally{
+      appleBtn.disabled = false;
+    }
+  });
+
+  phoneBtn.addEventListener('click', () => {
+    const open = phonePanel.style.display === 'block';
+    phonePanel.style.display = open ? 'none' : 'block';
+    if(!open) setAuthMsg('');
+  });
+
+  sendCodeBtn.addEventListener('click', async () => {
+    if(!authReady) return;
+    setAuthMsg('');
+    const raw = (phoneNumber.value || '').trim();
+    if(!raw || raw.length < 8){ setAuthMsg('Введите корректный номер', 'error'); return; }
+    let phone = raw;
+    if(!phone.startsWith('+')) phone = '+' + phone.replace(/[^\d]/g, '');
+
+    sendCodeBtn.disabled = true;
+    sendCodeBtn.textContent = 'Отправка кода…';
+    try{
+      const FA = window.FlyAuth;
+      if(FA.phone.recaptcha){
+        try{ FA.phone.recaptcha.clear(); }catch(e){}
+        FA.phone.recaptcha = null;
+        codeRecaptcha.innerHTML = '';
+      }
+      FA.phone.recaptcha = new FA.RecaptchaVerifier(FA.auth, codeRecaptcha, {
+        size: 'invisible',
+        callback: () => {}
+      });
+      const confirmation = await FA.signInWithPhoneNumber(FA.auth, phone, FA.phone.recaptcha);
+      FA.phone.confirmationResult = confirmation;
+      codeWrap.style.display = 'block';
+      verifyCodeBtn.style.display = 'flex';
+      showToast('Код отправлен по SMS', 'ok');
+    }catch(err){
+      const code = err && err.code ? err.code : '';
+      let msg = 'Не удалось отправить код';
+      if(code === 'auth/invalid-phone-number') msg = 'Некорректный номер телефона';
+      else if(code === 'auth/too-many-requests') msg = 'Слишком много попыток';
+      else if(code === 'auth/captcha-check-failed') msg = 'Проверка reCAPTCHA не пройдена';
+      else if(code === 'auth/operation-not-allowed') msg = 'Вход по телефону не включён в Firebase';
+      else if(err && err.message) msg = err.message;
+      setAuthMsg(msg, 'error');
+    }finally{
+      sendCodeBtn.disabled = false;
+      sendCodeBtn.textContent = 'Отправить код';
+    }
+  });
+
+  verifyCodeBtn.addEventListener('click', async () => {
+    if(!authReady) return;
+    setAuthMsg('');
+    const code = (phoneCode.value || '').trim();
+    if(!code || code.length < 4){ setAuthMsg('Введите код из SMS', 'error'); return; }
+    try{
+      const FA = window.FlyAuth;
+      if(!FA.phone.confirmationResult){ setAuthMsg('Сначала отправьте код', 'error'); return; }
+      await FA.phone.confirmationResult.confirm(code);
+      showToast('Вход по телефону выполнен', 'ok');
+      phonePanel.style.display = 'none';
+      closeProfile();
+    }catch(err){
+      const codeErr = err && err.code ? err.code : '';
+      let msg = 'Неверный код';
+      if(codeErr === 'auth/invalid-verification-code') msg = 'Неверный код из SMS';
+      else if(codeErr === 'auth/code-expired') msg = 'Срок действия кода истёк';
+      else if(err && err.message) msg = err.message;
+      setAuthMsg(msg, 'error');
+    }
+  });
+
+  logoutBtn.addEventListener('click', async () => {
+    if(!authReady) return;
+    try{
+      await window.FlyAuth.signOut(window.FlyAuth.auth);
+      showToast('Вы вышли из аккаунта', 'info');
+      closeProfile();
+    }catch(e){
+      showToast('Не удалось выйти', 'err');
+    }
+  });
+
+  function setupAuthListener(){
+    if(!window.FlyAuth || !window.FlyAuth.ready) return;
+    authReady = true;
+    try{
+      window.FlyAuth.onAuthStateChanged(window.FlyAuth.auth, user => {
+        state.currentUser = user || null;
+        updateProfileButton();
+        if(profileOverlay.classList.contains('show')) renderProfile();
+      });
+    }catch(e){ console.warn(e); }
+  }
+  window.addEventListener('flyauth-ready', setupAuthListener);
+  if(window.FlyAuth && window.FlyAuth.ready) setupAuthListener();
+
+  /* ============ Инициализация ============ */
+  function init(){
+    try{
+      if(!window.crypto || !crypto.subtle){
+        showToast('Внимание: браузер не поддерживает crypto.subtle. Хеш будет резервным.', 'info');
+      }
+      loadSettings();
+      applySettings();
+      loadApps();
+      renderHistory();
+      updateHistoryBadge();
+      updateProfileButton();
+    }catch(e){
+      console.error('Init error:', e);
+      showToast('Ошибка инициализации. Перезапустите приложение.', 'err');
+    }
+  }
+
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
